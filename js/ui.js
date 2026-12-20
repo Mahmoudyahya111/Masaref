@@ -158,6 +158,8 @@
     }
 
     const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
+    const nw = v => '<span class="nw">' + v + '</span>';
+    const tSpentToday = outs.filter(e => e.date === today).reduce((a, e) => a + (Number(e.amount) || 0), 0);
 
     // this week, read from the same daily amount
     const d = new Date(today + 'T12:00:00');
@@ -171,11 +173,15 @@
       '<div class="progress" style="text-align:start;margin-bottom:4px;font-size:12.5px">' +
         t('countingFrom') + ' ' + bfmt(sp.start) + ' → ' + bfmt(sp.end) + ' · ' + sp.days + ' ' + t('daysWord') + '</div>' +
       row(t('periodTotal'), money(total) + ' ' + status) +
-      row(t('spentSoFar'), money(spent) + ' · ' + (left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
-        (daysLeft > 0 && !ended ? ' · ' + daysLeft + ' ' + t('daysLeftLabel') : '')) +
+      row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
+        (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
       (pace ? '<div class="budPace">' + pace + '</div>' : '') +
-      row(t('thisWeek'), money(wSpent) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
-        (wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow))) +
+      row(t('todayBudget'), tSpentToday === 0
+        ? '<span class="budEmpty">' + t('nothingToday') + '</span>'
+        : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(sp.daily) + '</span> · ' +
+          nw(tSpentToday > sp.daily ? t('overToday') + ' ' + money(tSpentToday - sp.daily) : money(sp.daily - tSpentToday) + ' ' + t('leftToday'))) +
+      row(t('thisWeek'), nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
+        nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow))) +
       '</div>';
   }
 

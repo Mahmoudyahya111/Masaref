@@ -139,12 +139,18 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .budLabel{flex:0 0 88px;color:var(--muted);font-weight:600}
 .budVal{flex:1;min-width:0;line-height:1.35}
 .budOf{color:var(--muted)}
+.nw{white-space:nowrap}
 .budEmpty{color:var(--muted)}
 .budPill{margin-inline-start:4px}
 .budPill{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap}
 .budPill.within{background:rgba(15,118,110,.12);color:#0f766e}
 .budPill.close{background:rgba(180,120,0,.14);color:#8a5a00}
 .budPill.over{background:rgba(180,35,24,.12);color:#b42318}
+@media (prefers-color-scheme:dark){
+  .budPill.within{background:rgba(45,212,191,.16);color:#5eead4}
+  .budPill.close{background:rgba(250,204,21,.18);color:#fbbf24}
+  .budPill.over{background:rgba(248,113,113,.18);color:#fca5a5}
+}
 [dir=rtl] .budLabel{text-align:start}
 .rowBtns{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
 .rowBtns .linkbtn{padding:6px 2px;white-space:nowrap}
