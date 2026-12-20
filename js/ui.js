@@ -57,7 +57,9 @@
       out.set(a.id, {
         delta,
         count: n.get(a.id) || 0,
-        value: a.opening == null ? null : Number(a.opening) + delta
+        hasOpening: a.opening != null,
+        opening: Number(a.opening == null ? 0 : a.opening),
+        value: Number(a.opening == null ? 0 : a.opening) + delta
       });
     }
     return out;
@@ -287,7 +289,7 @@
         const b = bal.get(a.id);
         if (b.value == null) allKnown = false; else sumAll += b.value;
         let right;
-        if (b.value != null) {
+        if (b.hasOpening) {
           right = '<b>' + money(b.value) + '</b>';
         } else if (b.count > 0) {
           // real entries but no opening balance: show what the entries say, never a fake zero

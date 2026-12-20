@@ -33,6 +33,11 @@
     return d.length ? fmtDay(d[0]) + sep + fmtDay(d[d.length - 1]) : '';
   }
 
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
   function build(mk) {
     const st = window.UI.state;
     const cats = st.cats, accounts = st.accounts;
@@ -58,7 +63,9 @@
     const countLabel = cur.length === 1
       ? (L() === 'ar' ? 'عملية واحدة' : '1 transaction')
       : cur.length + ' ' + t('foundLines');
-    const periodParts = [periodLabel, dateRange(cur) ? esc(dateRange(cur)) : '', cur.length ? countLabel : ''].filter(Boolean);
+    const monthStart = mk + '-01';
+    const monthEnd = isCur ? todayStr() : mk + '-' + String(daysIn(mk)).padStart(2, '0');
+    const periodParts = [periodLabel, esc(fmtDay(monthStart) + (L() === 'ar' ? ' إلى ' : ' → ') + fmtDay(monthEnd)), cur.length ? countLabel : ''].filter(Boolean);
     const head = '<div class="rep-head">' +
       '<div class="rep-brand">' + t('appName') + '</div>' +
       '<h1>' + esc(monthName(mk)) + '</h1>' +
@@ -129,13 +136,14 @@
       const outA = sum(cur.filter(e => e.account === a.id && isOut(e)));
       const moveOut = sum(curMove.filter(e => e.account === a.id));
       const moveIn = sum(curMove.filter(e => e.toAccount === a.id));
-      const opening = a.opening == null ? null : Number(a.opening);
-      const closing = opening == null ? null : opening + inA - outA - moveOut + moveIn;
+      const bal = window.UI.balances().get(a.id) || { opening: 0, value: 0, hasOpening: false };
+      const empty = !bal.hasOpening && !inA && !outA && !moveOut && !moveIn;
+      const signed = n => (n > 0 ? '+' : '') + money(n);
       return '<tr><td>' + esc(window.UI.accLabel(a)) + '</td>' +
-        '<td>' + (opening == null ? '—' : money(opening)) + '</td>' +
+        '<td>' + (bal.hasOpening ? money(bal.opening) : '—') + '</td>' +
         '<td>' + money(inA) + '</td><td>' + money(outA) + '</td>' +
-        '<td>' + (moveOut || moveIn ? money(moveIn - moveOut) : '—') + '</td>' +
-        '<td><b>' + (closing == null ? '—' : money(closing)) + '</b></td></tr>';
+        '<td>' + (moveOut || moveIn ? signed(moveIn - moveOut) : '—') + '</td>' +
+        '<td><b>' + (empty ? '—' : money(bal.value)) + '</b></td></tr>';
     }).join('');
     const accTable = '<h2>' + t('accounts') + '</h2>' +
       '<table class="rep-table"><thead><tr><th>' + t('account') + '</th><th>' + t('opening') + '</th><th>' + t('moneyIn') + '</th><th>' + t('moneyOut') + '</th><th>' + t('transfer') + '</th><th>' + t('balance') + '</th></tr></thead><tbody>' +
