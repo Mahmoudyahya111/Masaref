@@ -36,9 +36,17 @@
     const st = window.UI.state;
     const cats = st.cats, accounts = st.accounts;
     const all = st.expenses;
-    const cur = all.filter(e => (e.date || '').slice(0, 7) === mk);
     const prevMk = window.DB.shiftMonth(mk, -1);
-    const prev = all.filter(e => (e.date || '').slice(0, 7) === prevMk);
+    const isCur = mk === window.DB.nowMonth();
+    const cut = isCur ? Math.min(new Date().getDate(), daysIn(mk)) : daysIn(mk);
+    const prevCut = Math.min(cut, daysIn(prevMk));
+    const cur = all.filter(e => (e.date || '').slice(0, 7) === mk);
+    const prevAll = all.filter(e => (e.date || '').slice(0, 7) === prevMk);
+    const prev = prevAll.filter(e => dayNum(e.date) <= prevCut);
+    const periodLabel = isCur
+      ? (L() === 'ar' ? 'من أول الشهر لحد ' + cut : 'Month to date, 1–' + cut)
+      : (L() === 'ar' ? 'الشهر كامل' : 'Full month');
+    const colLabel = (m, d) => esc(monthName(m)) + (isCur ? ' (' + num('1–' + d) + ')' : '');
     const catName = c => (L() === 'ar' ? c.ar : c.en);
 
     const curOut = cur.filter(isOut), curIn = cur.filter(isIn), curMove = cur.filter(isMove);
@@ -46,10 +54,14 @@
     const outT = sum(curOut), inT = sum(curIn), prevOutT = sum(prevOut), prevInT = sum(prevIn);
     const net = inT - outT, prevNet = prevInT - prevOutT;
 
+    const countLabel = cur.length === 1
+      ? (L() === 'ar' ? 'عملية واحدة' : '1 transaction')
+      : cur.length + ' ' + t('foundLines');
+    const periodParts = [periodLabel, dateRange(cur) ? num(esc(dateRange(cur))) : '', cur.length ? countLabel : ''].filter(Boolean);
     const head = '<div class="rep-head">' +
       '<div class="rep-brand">' + t('appName') + '</div>' +
       '<h1>' + esc(monthName(mk)) + '</h1>' +
-      '<div class="rep-period">' + num(esc(dateRange(cur))) + (cur.length ? ' · ' + cur.length + ' ' + t('foundLines') : '') + '</div>' +
+      '<div class="rep-period">' + periodParts.join(' · ') + '</div>' +
       '</div>';
 
     if (!cur.length) {
@@ -66,12 +78,18 @@
       return '<tr><th>' + label + '</th><td>' + money(a) + '</td><td>' + money(b) + '</td><td class="' + cls + '">' +
         (c == null ? '—' : pct(c)) + '</td></tr>';
     };
+    const noPrevNote = prevAll.length === 0
+      ? (L() === 'ar' ? 'مفيش أي بيانات للشهر اللي فات، فمفيش مقارنة.' : 'No entries at all last month, so there is nothing to compare against.')
+      : (isCur && prev.length === 0
+        ? (L() === 'ar' ? 'مفيش عمليات في أول ' + cut + ' يوم من الشهر اللي فات، فمفيش مقارنة.' : 'No entries in the first ' + cut + ' days of last month, so there is nothing to compare against.')
+        : '');
     const summary = '<h2>' + (L() === 'ar' ? 'الملخص' : 'Summary') + '</h2>' +
-      '<table class="rep-table"><thead><tr><th></th><th>' + monthName(mk) + '</th><th>' + monthName(prevMk) + '</th><th>%</th></tr></thead><tbody>' +
+      '<table class="rep-table"><thead><tr><th></th><th>' + colLabel(mk, cut) + '</th><th>' + colLabel(prevMk, prevCut) + '</th><th>%</th></tr></thead><tbody>' +
       row3(t('moneyIn'), inT, prevInT, false) +
       row3(t('moneyOut'), outT, prevOutT, true) +
       row3(t('netLabel'), net, prevNet, false) +
-      '</tbody></table>';
+      '</tbody></table>' +
+      (noPrevNote ? '<div class="rep-note">' + noPrevNote + '</div>' : '');
 
     /* categories */
     const catMap = new Map();
@@ -98,6 +116,13 @@
       catRows + '</tbody></table>';
 
     /* accounts */
+    const accIds = new Set(accounts.map(a => a.id));
+    const loose = cur.filter(e => !e.account || !accIds.has(e.account));
+    const looseRow = loose.length
+      ? '<tr><td>' + t('unassigned') + '</td><td>—</td>' +
+        '<td>' + money(sum(loose.filter(isIn))) + '</td><td>' + money(sum(loose.filter(isOut))) + '</td>' +
+        '<td>' + (sum(loose.filter(isMove)) ? money(sum(loose.filter(isMove))) : '—') + '</td><td>—</td></tr>'
+      : '';
     const accRows = accounts.filter(a => !a.archived).map(a => {
       const inA = sum(cur.filter(e => e.account === a.id && isIn(e)));
       const outA = sum(cur.filter(e => e.account === a.id && isOut(e)));
@@ -113,16 +138,17 @@
     }).join('');
     const accTable = '<h2>' + t('accounts') + '</h2>' +
       '<table class="rep-table"><thead><tr><th>' + t('account') + '</th><th>' + t('opening') + '</th><th>' + t('moneyIn') + '</th><th>' + t('moneyOut') + '</th><th>' + t('transfer') + '</th><th>' + t('balance') + '</th></tr></thead><tbody>' +
-      accRows + '</tbody></table>' +
+      accRows + looseRow + '</tbody></table>' +
       (curMove.length ? '<div class="rep-note">' + t('transferHint') + ' (' + curMove.length + ')</div>' : '');
 
     /* daily shape */
     const days = daysIn(mk);
+    const chartDays = isCur ? Math.max(cut, ...cur.map(e => dayNum(e.date))) : days;
     const perDay = new Array(days + 1).fill(0);
     for (const e of curOut) perDay[dayNum(e.date)] += Number(e.amount) || 0;
     const max = Math.max.apply(null, perDay.slice(1).concat([1]));
     let bars = '';
-    for (let d = 1; d <= days; d++) {
+    for (let d = 1; d <= chartDays; d++) {
       const h = Math.round((perDay[d] / max) * 46);
       bars += '<div class="rep-bar"><div class="rep-barFill" style="height:' + (h || 1) + 'px"></div>' +
         (d % 5 === 0 || d === 1 ? '<span>' + d + '</span>' : '') + '</div>';
@@ -133,7 +159,7 @@
     /* biggest + repeated */
     const biggest = curOut.slice().sort((a, b) => b.amount - a.amount).slice(0, 5).map(e => {
       const c = window.DB.catById(cats, e.cat);
-      return '<tr><td>' + e.date + '</td><td>' + esc(e.note || catName(c)) + '</td><td>' + money(e.amount) + '</td></tr>';
+      return '<tr><td>' + num(esc(fmtDay(e.date))) + '</td><td>' + esc(e.note || catName(c)) + '</td><td>' + money(e.amount) + '</td></tr>';
     }).join('');
     const notes = new Map();
     for (const e of curOut) {
@@ -153,7 +179,7 @@
     /* plain read */
     const top = [...catMap.entries()].sort((a, b) => b[1] - a[1])[0];
     const topCat = top ? window.DB.catById(cats, top[0]) : null;
-    const avg = outT / days;
+    const avg = outT / (isCur ? cut : days);
     const readLines = [];
     if (topCat) {
       readLines.push(L() === 'ar'
@@ -161,14 +187,15 @@
         : 'The biggest category was ' + esc(catName(topCat)) + ' at ' + money(top[1]) + ' (' + num(Math.round((top[1] / outT) * 100) + '%') + ' of spending).');
     }
     const c = prevOutT > 0 ? chg(outT, prevOutT) : null;
+    const sameSpan = isCur ? (L() === 'ar' ? 'نفس أيام الشهر اللي فات' : 'the same days last month') : (L() === 'ar' ? 'الشهر اللي فات' : 'last month');
     readLines.push(c == null
-      ? (L() === 'ar' ? 'مفيش شهر سابق للمقارنة.' : 'No previous month to compare against.')
+      ? (L() === 'ar' ? 'مفيش بيانات للشهر اللي فات، فمفيش نسبة تغيير.' : 'No data for last month, so there is no change to show.')
       : (L() === 'ar'
-        ? 'الصرف ' + (c > 0 ? 'زاد' : 'قل') + ' ' + num(Math.abs(Math.round(c)) + '%') + ' عن الشهر اللي فات.'
-        : 'Spending ' + (c > 0 ? 'rose' : 'fell') + ' ' + num(Math.abs(Math.round(c)) + '%') + ' against last month.'));
+        ? 'الصرف ' + (c > 0 ? 'زاد' : 'قل') + ' ' + num(Math.abs(Math.round(c)) + '%') + ' عن ' + sameSpan + '.'
+        : 'Spending ' + (c > 0 ? 'rose' : 'fell') + ' ' + num(Math.abs(Math.round(c)) + '%') + ' against ' + sameSpan + '.'));
     readLines.push(L() === 'ar'
-      ? 'المتوسط اليومي ' + money(avg) + '، والصافي للشهر ' + (net >= 0 ? '+' : '-') + money(Math.abs(net)) + '.'
-      : 'That is ' + money(avg) + ' a day, and a net of ' + (net >= 0 ? '+' : '-') + money(Math.abs(net)) + ' for the month.');
+      ? 'المتوسط اليومي ' + money(avg) + '، والصافي ' + (net >= 0 ? '+' : '-') + money(Math.abs(net)) + (isCur ? ' لحد دلوقتي.' : ' للشهر.')
+      : 'That is ' + money(avg) + ' a day, and a net of ' + (net >= 0 ? '+' : '-') + money(Math.abs(net)) + (isCur ? ' so far this month.' : ' for the month.'));
     const read = '<h2>' + (L() === 'ar' ? 'قراءة سريعة' : 'In short') + '</h2>' +
       '<ul class="rep-read">' + readLines.map(x => '<li>' + x + '</li>').join('') + '</ul>';
 
@@ -179,6 +206,7 @@
     const html = build(mk);
     const root = document.getElementById('printRoot');
     root.setAttribute('dir', L() === 'ar' ? 'rtl' : 'ltr');
+    root.setAttribute('lang', L());
     root.innerHTML = html;
     const old = document.title;
     document.title = 'Masareef-' + mk;

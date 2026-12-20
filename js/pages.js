@@ -14,9 +14,14 @@
     $('#monthLabel').textContent = window.UI.monthLabel(st.mk);
     $('#monthTotal').textContent = window.UI.money(r.total);
 
+    const pdfCard = '<div class="card"><h3>' + t('saveMonthPdf') + '</h3>' +
+      '<div class="progress" style="text-align:start;margin-bottom:8px">' + t('reportHint') + '</div>' +
+      '<button class="btn sm" id="repBtn">' + t('saveMonthPdf') + '</button></div>';
+
     if (!r.count) {
       $('#view').innerHTML = '<div class="card empty"><span class="big">💡</span>' + t('noSpend') +
-        '<div style="margin-top:6px;font-size:13.5px">' + t('noSpendHint') + '</div></div>';
+        '<div style="margin-top:6px;font-size:13.5px">' + t('noSpendHint') + '</div></div>' + pdfCard;
+      const eb = $('#repBtn'); if (eb) eb.addEventListener('click', () => window.Report.printMonth(st.mk));
       return;
     }
 
@@ -25,9 +30,7 @@
       window.UI.activeAccounts().map(a => '<button class="chip' + (st.accFilter === a.id ? ' on' : '') + '" data-af="' + a.id + '">' + esc(window.UI.accLabel(a)) + '</button>').join('') +
       '</div></div>';
 
-    html += '<div class="card"><h3>' + t('saveMonthPdf') + '</h3>' +
-      '<div class="progress" style="text-align:start;margin-bottom:8px">' + t('reportHint') + '</div>' +
-      '<button class="btn sm" id="repBtn">' + t('saveMonthPdf') + '</button></div>';
+    html += pdfCard;
 
     html += '<div class="card"><h3>' + t('monthVsLast') + '</h3>';
     html += '<div class="stat"><span>' + t('total') + '</span><b>' + window.UI.money(r.total) + '</b></div>';
