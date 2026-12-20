@@ -35,18 +35,26 @@
     return out;
   }
 
+  function accLabel(a) {
+    if (!a) return t('unassigned');
+    return (L() === 'ar' && a.nameAr) ? a.nameAr : a.name;
+  }
+
   function accountName(id) {
-    const a = state.accounts.find(x => x.id === id);
-    return a ? a.name : t('unassigned');
+    return accLabel(state.accounts.find(x => x.id === id));
   }
   const catName = c => (L() === 'ar' ? c.ar : c.en);
 
-  function toast(msg) {
+  function toast(msg, action) {
     const el = $('#toast');
-    el.textContent = msg;
+    el.innerHTML = '<span>' + esc(msg) + '</span>' + (action ? ' <button class="toastBtn">' + esc(action.label) + '</button>' : '');
     el.classList.remove('hidden');
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.add('hidden'), 1900);
+    if (action) el.querySelector('.toastBtn').addEventListener('click', () => {
+      el.classList.add('hidden');
+      action.run();
+    });
+    toast._t = setTimeout(() => el.classList.add('hidden'), action ? 6000 : 1900);
   }
 
   function monthLabel(mk) {
@@ -127,7 +135,7 @@
       for (const a of accs) {
         const b = bal.get(a.id);
         if (b == null) allKnown = false; else sumAll += b;
-        rows += '<div class="stat"><span>' + esc(a.name) + '</span>' +
+        rows += '<div class="stat"><span>' + esc(accLabel(a)) + '</span>' +
           (b == null
             ? '<b><button class="linkbtn" data-setbal="' + a.id + '" style="font-size:13px">' + t('setBalance') + '</button></b>'
             : '<b>' + money(b) + '</b>') + '</div>';
@@ -255,6 +263,7 @@
   let histDepth = 0, ignorePop = false;
 
   function hideModals() {
+    document.body.style.overflow = '';
     const sh = $('#sheet');
     if (sh) { sh.classList.add('hidden'); sh.innerHTML = ''; }
     const v = $('#viewer');
@@ -263,6 +272,7 @@
     editing = null;
   }
   function openModal() {
+    document.body.style.overflow = 'hidden';
     histDepth++;
     try { history.pushState({ modal: 1 }, ''); } catch (e) {}
   }
@@ -291,10 +301,10 @@
     const cat = exp ? exp.cat : (dir0 === 'in' ? 'salary' : 'food');
 
     const accChips = (sel) => accs.map(a =>
-      '<button class="chip' + (a.id === sel ? ' on' : '') + '" data-acc="' + a.id + '">' + esc(a.name) + '</button>').join('');
+      '<button class="chip' + (a.id === sel ? ' on' : '') + '" data-acc="' + a.id + '">' + esc(accLabel(a)) + '</button>').join('');
 
     s.innerHTML = '<div class="sheetInner"><div class="grab"></div>' +
-      '<div class="sheetHead"><div class="sheetTitle"><span id="sheetTitle">' + (exp ? t('editExpense') : (dir0 === 'in' ? t('addIncome') : dir0 === 'move' ? t('transfer') : t('addExpense'))) + '</span>' +
+      '<div class="sheetHead"><div class="sheetTitle"><span id="sheetTitle">' + (exp ? t('editEntry') : (dir0 === 'in' ? t('addIncome') : dir0 === 'move' ? t('transfer') : t('addExpense'))) + '</span>' +
       '<button class="sheetX" data-close aria-label="close">✕</button></div></div>' +
       '<div class="seg" id="seg">' +
       '<button data-dir="out" class="' + (dir0 === 'out' ? 'on' : '') + '">' + t('spent') + '</button>' +
@@ -328,7 +338,7 @@
     setTimeout(() => { const a = $('#amt'); if (a) a.focus(); }, 120);
 
     s.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheet));
-    s.addEventListener('click', ev => { if (ev.target === s) closeSheet(); }, { once: true });
+    s.addEventListener('click', ev => { if (ev.target === s) closeSheet(); });
 
     const wireChips = (sel, onPick) => {
       s.querySelectorAll(sel + ' [data-cat]').forEach(b => b.addEventListener('click', () => {
@@ -347,7 +357,7 @@
     const renderTo = () => {
       const box = $('#toChips');
       if (!box) return;
-      box.innerHTML = accs.map(a => '<button class="chip' + (a.id === toAcc ? ' on' : '') + '" data-to="' + a.id + '">' + esc(a.name) + '</button>').join('');
+      box.innerHTML = accs.map(a => '<button class="chip' + (a.id === toAcc ? ' on' : '') + '" data-to="' + a.id + '">' + esc(accLabel(a)) + '</button>').join('');
       box.querySelectorAll('[data-to]').forEach(b => b.addEventListener('click', () => {
         box.querySelectorAll('[data-to]').forEach(x => x.classList.remove('on'));
         b.classList.add('on'); toAcc = b.dataset.to;
@@ -404,8 +414,20 @@
 
     $('#saveBtn').addEventListener('click', () => save(dir0, acc, toAcc));
     if (exp) $('#delBtn').addEventListener('click', async () => {
+      if (!confirm(t('confirmDelete'))) return;
+      const keep = Object.assign({}, exp);
+      const rec = exp.receiptId ? await window.DB.getReceipt(exp.receiptId) : null;
       await window.DB.delExpense(exp.id);
-      closeSheet(); await refresh(); toast(t('deleted'));
+      closeSheet();
+      await refresh();
+      toast(t('deletedOne'), {
+        label: t('undo'),
+        run: async () => {
+          await window.DB.putExpense(keep);
+          if (rec && rec.blob) await window.DB.putReceipt(keep.id, rec.blob);
+          await refresh();
+        }
+      });
     });
   }
 
@@ -419,9 +441,45 @@
     return await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
   }
 
+  function parseAmount(v) {
+    let s = String(v || '').trim().replace(/[^\d.,-]/g, '');
+    if (!s) return NaN;
+    const lastC = s.lastIndexOf(','), lastD = s.lastIndexOf('.');
+    if (lastC > -1 && lastD > -1) s = lastC > lastD ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    else if (lastC > -1) s = (s.length - lastC - 1 === 3 && s.length > 4) ? s.replace(/,/g, '') : s.replace(',', '.');
+    return parseFloat(s);
+  }
+
+  function fieldError(id, msg) {
+    const el = $('#' + id);
+    if (!el) return;
+    el.style.outline = '2px solid var(--danger)';
+    let hint = $('#err-' + id);
+    if (!hint) {
+      hint = document.createElement('div');
+      hint.id = 'err-' + id;
+      hint.style.cssText = 'color:var(--danger);font-size:13px;margin:-6px 0 10px 2px';
+      el.parentNode.insertBefore(hint, el.nextSibling);
+    }
+    hint.textContent = msg;
+    el.focus();
+  }
+  function clearError(id) {
+    const el = $('#' + id), hint = $('#err-' + id);
+    if (el) el.style.outline = '';
+    if (hint) hint.remove();
+  }
+
   async function save(dir, account, toAccount) {
-    const amt = parseFloat(String($('#amt').value || '').replace(/[^\d.]/g, ''));
-    if (!amt || amt <= 0) { $('#amt').focus(); return; }
+    if (save._busy) return;                       // no double submit
+    const btn = $('#saveBtn');
+    const amt = parseAmount($('#amt').value);
+    if (!amt || amt <= 0) { fieldError('amt', t('errAmount')); return; }
+    if (dir === 'move' && (!account || !toAccount || account === toAccount)) { toast(t('errSameAccount')); return; }
+    const dateVal = $('#date').value;
+    if (!dateVal) { fieldError('date', t('errDate')); return; }
+    save._busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = t('saving'); }
     const catEl = $('#chips .chip.on');
     const row = {
       amount: amt,
@@ -430,7 +488,7 @@
       toAccount: dir === 'move' ? (toAccount || null) : null,
       cat: dir === 'move' ? 'transfer' : (catEl ? catEl.dataset.cat : 'other'),
       note: ($('#note').value || '').trim(),
-      date: $('#date').value || window.DB.todayStr()
+      date: dateVal
     };
     let saved;
     if (editing) {
@@ -442,6 +500,7 @@
       await window.DB.putReceipt(saved.id, pendingReceipt);
       await window.DB.putExpense(Object.assign({}, saved, { receiptId: saved.id }));
     }
+    save._busy = false;
     if (row.account) { window.UI.state.lastAccount = row.account; window.DB.set('lastAccount', row.account).catch(() => {}); }
     closeSheet();
     state.mk = (saved.date || '').slice(0, 7);
@@ -454,7 +513,7 @@
     s.innerHTML = '<div class="sheetInner"><div class="grab"></div>' +
       '<div class="sheetHead"><div class="sheetTitle"><span>' + esc(title) + '</span><button class="sheetX" data-close aria-label="close">✕</button></div></div>' +
       '<div class="chips" id="pickChips">' + activeAccounts().map(a =>
-        '<button class="chip" data-pick="' + a.id + '">' + esc(a.name) + '</button>').join('') + '</div></div>';
+        '<button class="chip" data-pick="' + a.id + '">' + esc(accLabel(a)) + '</button>').join('') + '</div></div>';
     s.classList.remove('hidden');
     openModal();
     s.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheet));
@@ -491,5 +550,5 @@
     else window.Pages.renderSettings();
   }
 
-  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, activeAccounts, accountName, isIn, isOut, isMove };
+  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, activeAccounts, accountName, accLabel, isIn, isOut, isMove };
 })();

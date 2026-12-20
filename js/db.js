@@ -128,9 +128,9 @@
   const allStatements = () => run('statements', 'readonly', s => s.getAll()).then(r => (r || []).sort((a, b) => b.at - a.at));
 
   const SEED_ACCOUNTS = [
-    { id: 'bank', name: 'Bank', type: 'bank', opening: null, currency: 'EGP', archived: false, order: 1 },
-    { id: 'cash', name: 'Cash', type: 'cash', opening: null, currency: 'EGP', archived: false, order: 2 },
-    { id: 'wallet', name: 'Wallet', type: 'wallet', opening: null, currency: 'EGP', archived: false, order: 3 }
+    { id: 'bank', name: 'Bank', nameAr: 'بنك', type: 'bank', opening: null, currency: 'EGP', archived: false, order: 1 },
+    { id: 'cash', name: 'Cash', nameAr: 'كاش', type: 'cash', opening: null, currency: 'EGP', archived: false, order: 2 },
+    { id: 'wallet', name: 'Wallet', nameAr: 'محفظة', type: 'wallet', opening: null, currency: 'EGP', archived: false, order: 3 }
   ];
 
   async function accounts() {

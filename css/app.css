@@ -117,6 +117,7 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 
 /* toast */
+.toastBtn{border:0;background:none;color:#7ee2d5;font-weight:700;font-size:14px;font-family:inherit;margin-left:6px;cursor:pointer}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));
   background:#101828;color:#fff;padding:11px 16px;border-radius:999px;font-size:14px;z-index:80;
   box-shadow:var(--shadow);max-width:88vw;text-align:center}
@@ -183,4 +184,9 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
   .stmtBox{background:#f2f2f2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .stmtRow{border-color:#ddd}
   .up{color:#b42318!important}.down{color:#0f766e!important}
+}
+
+/* keep money strings (sign, currency, digits) in one LTR run inside Arabic */
+.mTotal,.stat b,.rowAmt,.dayHead span:last-child,.impAmt,.stmtBox b,.stmtRow .sa,.stmtCat b{
+  unicode-bidi:isolate;direction:ltr
 }

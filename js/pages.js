@@ -22,7 +22,7 @@
 
     let html = '<div class="card"><h3>' + t('accounts') + '</h3><div class="chips" id="accFilter">' +
       '<button class="chip' + (st.accFilter === 'all' ? ' on' : '') + '" data-af="all">' + t('allAccounts') + '</button>' +
-      window.UI.activeAccounts().map(a => '<button class="chip' + (st.accFilter === a.id ? ' on' : '') + '" data-af="' + a.id + '">' + esc(a.name) + '</button>').join('') +
+      window.UI.activeAccounts().map(a => '<button class="chip' + (st.accFilter === a.id ? ' on' : '') + '" data-af="' + a.id + '">' + esc(window.UI.accLabel(a)) + '</button>').join('') +
       '</div></div>';
 
     html += '<div class="card"><h3>' + t('monthVsLast') + '</h3>';
@@ -84,7 +84,7 @@
     if (!st.impAccount) st.impAccount = window.UI.state.lastAccount || (window.UI.activeAccounts()[0] || {}).id;
     let html = '<div class="card"><h3>' + t('importTitle') + '</h3>' +
       '<label class="f">' + t('account') + '</label><div class="chips" id="impAcc">' +
-      window.UI.activeAccounts().map(a => '<button class="chip' + (a.id === st.impAccount ? ' on' : '') + '" data-ia="' + a.id + '">' + esc(a.name) + '</button>').join('') +
+      window.UI.activeAccounts().map(a => '<button class="chip' + (a.id === st.impAccount ? ' on' : '') + '" data-ia="' + a.id + '">' + esc(window.UI.accLabel(a)) + '</button>').join('') +
       '</div>' +
       '<div class="drop" id="drop"><b>📄 ' + t('pickFile') + '</b><small>' + t('importHint') + '</small></div>' +
       '<input id="impFile" type="file" accept=".pdf,.csv,.txt,image/*" style="display:none">' +
@@ -170,6 +170,10 @@
     $('#impReview').innerHTML = html;
 
     $('#impAdd').addEventListener('click', async () => {
+      const addBtn = $('#impAdd');
+      if (addBtn.disabled) return;
+      addBtn.disabled = true;
+      addBtn.textContent = t('saving');
       const boxes = [...document.querySelectorAll('#impReview input[type=checkbox]')];
       let n = 0;
       for (const b of boxes) {
@@ -185,7 +189,7 @@
         });
         n++;
       }
-      if (!n) return;
+      if (!n) { addBtn.disabled = false; addBtn.textContent = t('addSelected'); return; }
       const rec = {
         id: 'st' + Date.now(), name: imp.name, at: Date.now(), count: n, kind: imp.kind,
         account: window.UI.state.impAccount || null,
@@ -236,7 +240,7 @@
 
     html += '<div class="card"><h3>' + t('accounts') + '</h3>';
     for (const a of st.accounts) {
-      html += '<div class="stat"><span>' + esc(a.name) + ' <small style="color:var(--muted)">' + esc(a.type) + (a.archived ? ' · ' + t('archive') : '') + '</small></span>' +
+      html += '<div class="stat"><span>' + esc(window.UI.accLabel(a)) + ' <small style="color:var(--muted)">' + esc(t('type' + (a.type || 'other').charAt(0).toUpperCase() + (a.type || 'other').slice(1)) ) + (a.archived ? ' · ' + t('archive') : '') + '</small></span>' +
         '<span><button class="linkbtn" data-accopen="' + a.id + '">' + (a.opening == null ? t('setBalance') : window.UI.money(a.opening)) + '</button>' +
         '<button class="linkbtn" data-acctoggle="' + a.id + '">' + (a.archived ? t('unarchive') : t('archive')) + '</button></span></div>';
     }
@@ -309,7 +313,7 @@
 
     document.querySelectorAll('[data-accopen]').forEach(b => b.addEventListener('click', async () => {
       const a = st.accounts.find(x => x.id === b.dataset.accopen);
-      const v = prompt(t('opening') + ' — ' + a.name, a.opening == null ? '' : a.opening);
+      const v = prompt(t('opening') + ' — ' + window.UI.accLabel(a), a.opening == null ? '' : a.opening);
       if (v === null) return;
       const num = parseFloat(String(v).replace(/[^\d.-]/g, ''));
       if (isNaN(num)) return;
