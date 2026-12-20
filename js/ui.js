@@ -169,7 +169,7 @@
     return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(sp.daily) + '</h3>' +
       '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' + t('derivedHint') + '</div>' +
       '<div class="progress" style="text-align:start;margin-bottom:4px;font-size:12.5px">' +
-        bfmt(sp.start) + ' → ' + bfmt(sp.end) + ' · ' + sp.days + ' ' + t('daysWord') + '</div>' +
+        t('countingFrom') + ' ' + bfmt(sp.start) + ' → ' + bfmt(sp.end) + ' · ' + sp.days + ' ' + t('daysWord') + '</div>' +
       row(t('periodTotal'), money(total) + ' ' + status) +
       row(t('spentSoFar'), money(spent) + ' · ' + (left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + daysLeft + ' ' + t('daysLeftLabel') : '')) +
