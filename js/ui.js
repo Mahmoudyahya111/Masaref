@@ -8,7 +8,10 @@
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-  function money(n) { return state.currency + ' ' + window.Insights.fmt(n); }
+  function money(n) {
+    const v = Number(n) || 0;
+    return (v < 0 ? '-' : '') + state.currency + ' ' + window.Insights.fmt(Math.abs(v));
+  }
   const catOf = id => window.DB.catById(state.cats, id);
   const isMove = e => (e.dir || 'out') === 'move';
   const isIn = e => (e.dir || 'out') === 'in';
@@ -130,7 +133,7 @@
     const daysLeft = Math.max(0, sp.days - elapsed);
 
     const pill = (txt, cls) => '<span class="budPill ' + cls + '">' + txt + '</span>';
-    let status = '', pace = '';
+    let status = '', pace = '', paceCls = 'ok';
 
     if (notStarted) {
       pace = t('notStarted') + ' ' + bfmt(sp.start) + '.';
@@ -150,23 +153,33 @@
         const runDay = Math.ceil(total / pacePerDay);      // day number it runs out
         const runDate = dadd(sp.start, runDay - 1);
         const early = sp.days - runDay;
-        pace = t('runOutOn') + ' ' + bfmt(runDate) +
-          (early > 0 ? ', ' + early + ' ' + t('daysEarly') : '') + '.';
+        paceCls = 'bad';
+        pace = t('runOutOn') + ' <b>' + bfmt(runDate) + '</b>' +
+          (early > 0 ? ', <b>' + early + ' ' + t('daysEarly') + '</b>' : '') + '.';
       } else if (daysLeft > 0) {
-        pace = t('canSpend') + ' ' + money(Math.max(0, left) / daysLeft) + ' ' + t('perDayRest') + ' ' + daysLeft + ' ' + t('daysRest') + '.';
+        paceCls = 'ok';
+        pace = t('canSpend') + ' <b>' + money(Math.max(0, left) / daysLeft) + '</b> ' + t('perDayRest') + ' <b>' + daysLeft + ' ' + t('daysRest') + '</b>.';
       }
     }
 
     const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
     const nw = v => '<span class="nw">' + v + '</span>';
-    const tSpentToday = outs.filter(e => e.date === today).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const sumIn = (from, to) => outs.filter(e => e.date >= from && e.date <= to).reduce((a, e) => a + (Number(e.amount) || 0), 0);
 
-    // this week, read from the same daily amount
+    // today, clipped to the budget window
+    const todayCounted = today >= sp.start && today <= sp.end;
+    const tSpentToday = todayCounted ? sumIn(today, today) : 0;
+
+    // this week = the current calendar week intersected with the budget window
     const d = new Date(today + 'T12:00:00');
     const back = (d.getDay() + 1) % 7;                 // week starts Saturday
     const wsStr = dfmt(new Date(d.getFullYear(), d.getMonth(), d.getDate() - back));
-    const wSpent = outs.filter(e => e.date >= wsStr && e.date <= today).reduce((a, e) => a + (Number(e.amount) || 0), 0);
-    const wAllow = sp.daily * 7;
+    const weStr = dadd(wsStr, 6);
+    const wFrom = wsStr > sp.start ? wsStr : sp.start;
+    const wTo = weStr < sp.end ? weStr : sp.end;
+    const weekInWindow = wFrom <= wTo;
+    const wAllow = weekInWindow ? sp.daily * (ddiff(wFrom, wTo) + 1) : 0;
+    const wSpent = weekInWindow ? sumIn(wFrom, (today < wTo ? today : wTo)) : 0;
 
     return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(sp.daily) + '</h3>' +
       '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' + t('derivedHint') + '</div>' +
@@ -175,13 +188,17 @@
       row(t('periodTotal'), money(total) + ' ' + status) +
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
-      (pace ? '<div class="budPace">' + pace + '</div>' : '') +
-      row(t('todayBudget'), tSpentToday === 0
-        ? '<span class="budEmpty">' + t('nothingToday') + '</span>'
-        : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(sp.daily) + '</span> · ' +
-          nw(tSpentToday > sp.daily ? t('overToday') + ' ' + money(tSpentToday - sp.daily) : money(sp.daily - tSpentToday) + ' ' + t('leftToday'))) +
-      row(t('thisWeek'), nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
-        nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow))) +
+      (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
+      row(t('todayBudget'), !todayCounted
+        ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'
+        : tSpentToday === 0
+          ? '<span class="budEmpty">' + t('nothingToday') + '</span>'
+          : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(sp.daily) + '</span> · ' +
+            nw(tSpentToday > sp.daily ? t('overToday') + ' ' + money(tSpentToday - sp.daily) : money(sp.daily - tSpentToday) + ' ' + t('leftToday'))) +
+      row(t('thisWeek'), !weekInWindow
+        ? '<span class="budEmpty">' + t('nothingCounted') + '</span>'
+        : nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
+          nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow))) +
       '</div>';
   }
 
@@ -687,6 +704,10 @@
 
   function render() {
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+    const monthTabs = state.tab === 'home' || state.tab === 'insights';
+    const pm = $('#prevM'), nm = $('#nextM');
+    if (pm) pm.style.visibility = monthTabs ? 'visible' : 'hidden';
+    if (nm) nm.style.visibility = monthTabs ? 'visible' : 'hidden';
     $('#fab').style.display = state.tab === 'settings' ? 'none' : 'grid';
     if (state.tab === 'home') renderHome();
     else if (state.tab === 'insights') window.Pages.renderInsights();

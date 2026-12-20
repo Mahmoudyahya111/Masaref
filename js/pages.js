@@ -276,7 +276,10 @@
 
     html += '<div class="card"><h3>' + t('accounts') + '</h3>';
     for (const a of st.accounts) {
-      html += '<div class="stat"><span>' + esc(window.UI.accLabel(a)) + ' <small style="color:var(--muted)">' + esc(t('type' + (a.type || 'other').charAt(0).toUpperCase() + (a.type || 'other').slice(1)) ) + (a.archived ? ' · ' + t('archive') : '') + '</small></span>' +
+      const typeLbl = t('type' + (a.type || 'other').charAt(0).toUpperCase() + (a.type || 'other').slice(1));
+      const nameLbl = window.UI.accLabel(a);
+      const dup = (nameLbl || '').trim().toLowerCase() === (typeLbl || '').trim().toLowerCase();
+      html += '<div class="stat"><span>' + esc(nameLbl) + (dup && !a.archived ? '' : ' <small style="color:var(--muted)">' + esc(typeLbl) + (a.archived ? ' · ' + t('archive') : '') + '</small>') + '</span>' +
         '<span class="rowBtns"><button class="linkbtn" data-accopen="' + a.id + '">' + (a.opening == null ? t('setBalance') : window.UI.money(a.opening)) + '</button>' +
         '<button class="linkbtn" data-acctoggle="' + a.id + '">' + (a.archived ? t('unarchive') : t('archive')) + '</button></span></div>';
     }
