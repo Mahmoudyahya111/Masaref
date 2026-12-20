@@ -124,12 +124,24 @@
   async function applyEntry(id, d) {
     const local = (await window.DB.allExpenses()).find(e => e.id === id);
     if (d.deleted) { if (local) await window.DB.delExpense(id, { silent: true }); return; }
-    if (local && (local.updatedAt || 0) > (d.updatedAt || 0)) return;   // local wins
-    await window.DB.putExpense(Object.assign({}, local || {}, {
-      id, amount: d.amount, cat: d.categoryId, note: d.note || '', date: d.spentOn,
-      source: d.source || 'manual', receiptId: d.receiptId || null, dir: d.dir || 'out',
-      account: d.account || null, toAccount: d.toAccount || null, updatedAt: d.updatedAt || 0
-    }), { silent: true });
+    // the phone is at least as new as the cloud copy: keep what is here
+    if (local && (local.updatedAt || 0) >= (d.updatedAt || 0)) return;
+    // merge field by field: a field the cloud copy does not carry must never blank a local one
+    const pick = (remote, mine, dflt) => (remote === undefined ? (mine === undefined ? dflt : mine) : remote);
+    const row = Object.assign({}, local || {}, {
+      id,
+      amount: pick(d.amount, local && local.amount, 0),
+      cat: pick(d.categoryId, local && local.cat, 'other'),
+      note: pick(d.note, local && local.note, ''),
+      date: pick(d.spentOn, local && local.date, window.DB.todayStr()),
+      source: pick(d.source, local && local.source, 'manual'),
+      receiptId: pick(d.receiptId, local && local.receiptId, null),
+      dir: pick(d.dir, local && local.dir, 'out'),
+      account: pick(d.account, local && local.account, null),
+      toAccount: pick(d.toAccount, local && local.toAccount, null),
+      updatedAt: d.updatedAt || 0
+    });
+    await window.DB.putExpense(row, { silent: true });
     if (window.UI && window.UI.refresh) window.UI.refresh();
   }
 

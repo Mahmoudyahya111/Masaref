@@ -532,7 +532,7 @@
     const row = {
       amount: amt,
       dir: dir || 'out',
-      account: account || null,
+      account: account || (activeAccounts()[0] && activeAccounts()[0].id) || null,
       toAccount: dir === 'move' ? (toAccount || null) : null,
       cat: dir === 'move' ? 'transfer' : (catEl ? catEl.dataset.cat : 'other'),
       note: ($('#note').value || '').trim(),

@@ -184,7 +184,7 @@
         const sel = document.querySelector('[data-cat-sel="' + i + '"]');
         await window.DB.addExpense({
           amount: it.amount, dir: it.dir === 'in' ? 'in' : 'out',
-          account: window.UI.state.impAccount || null,
+          account: window.UI.state.impAccount || (window.UI.activeAccounts()[0] && window.UI.activeAccounts()[0].id) || null,
           cat: sel ? sel.value : it.cat, note: it.desc,
           date: it.date, source: 'statement', ts: Date.now() - (imp.items.length - i)
         });
