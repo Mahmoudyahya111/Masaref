@@ -252,13 +252,31 @@
       '<button class="chip' + (c.id === selected ? ' on' : '') + '" data-cat="' + c.id + '">' + c.e + ' ' + esc(catName(c)) + '</button>').join('');
   }
 
-  function closeSheet() {
-    const s = $('#sheet');
-    s.classList.add('hidden');
-    s.innerHTML = '';
+  let histDepth = 0, ignorePop = false;
+
+  function hideModals() {
+    const sh = $('#sheet');
+    if (sh) { sh.classList.add('hidden'); sh.innerHTML = ''; }
+    const v = $('#viewer');
+    if (v) { v.classList.add('hidden'); v.innerHTML = ''; }
     pendingReceipt = null;
     editing = null;
   }
+  function openModal() {
+    histDepth++;
+    try { history.pushState({ modal: 1 }, ''); } catch (e) {}
+  }
+  // close by any means (X, backdrop, save): drop the DOM and give the history entry back
+  function closeSheet() {
+    hideModals();
+    if (histDepth > 0) { histDepth--; ignorePop = true; history.back(); }
+  }
+  // back button / gesture
+  window.addEventListener('popstate', () => {
+    if (ignorePop) { ignorePop = false; return; }
+    if (histDepth > 0) histDepth--;
+    hideModals();
+  });
 
   function openSheet(exp) {
     editing = exp || null;
@@ -276,8 +294,8 @@
       '<button class="chip' + (a.id === sel ? ' on' : '') + '" data-acc="' + a.id + '">' + esc(a.name) + '</button>').join('');
 
     s.innerHTML = '<div class="sheetInner"><div class="grab"></div>' +
-      '<div class="sheetTitle"><span id="sheetTitle">' + (exp ? t('editExpense') : (dir0 === 'in' ? t('addIncome') : dir0 === 'move' ? t('transfer') : t('addExpense'))) + '</span>' +
-      '<button class="linkbtn" data-close>✕</button></div>' +
+      '<div class="sheetHead"><div class="sheetTitle"><span id="sheetTitle">' + (exp ? t('editExpense') : (dir0 === 'in' ? t('addIncome') : dir0 === 'move' ? t('transfer') : t('addExpense'))) + '</span>' +
+      '<button class="sheetX" data-close aria-label="close">✕</button></div></div>' +
       '<div class="seg" id="seg">' +
       '<button data-dir="out" class="' + (dir0 === 'out' ? 'on' : '') + '">' + t('spent') + '</button>' +
       '<button data-dir="in" class="' + (dir0 === 'in' ? 'on' : '') + '">' + t('received') + '</button>' +
@@ -306,6 +324,7 @@
       '</div>';
 
     s.classList.remove('hidden');
+    openModal();
     setTimeout(() => { const a = $('#amt'); if (a) a.focus(); }, 120);
 
     s.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheet));
@@ -433,10 +452,11 @@
   function pickAccount(title, cb) {
     const s = $('#sheet');
     s.innerHTML = '<div class="sheetInner"><div class="grab"></div>' +
-      '<div class="sheetTitle"><span>' + esc(title) + '</span><button class="linkbtn" data-close>✕</button></div>' +
+      '<div class="sheetHead"><div class="sheetTitle"><span>' + esc(title) + '</span><button class="sheetX" data-close aria-label="close">✕</button></div></div>' +
       '<div class="chips" id="pickChips">' + activeAccounts().map(a =>
         '<button class="chip" data-pick="' + a.id + '">' + esc(a.name) + '</button>').join('') + '</div></div>';
     s.classList.remove('hidden');
+    openModal();
     s.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheet));
     s.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
       closeSheet();
@@ -451,8 +471,9 @@
       v.innerHTML = '<button class="close">✕</button><img alt="receipt">';
       v.querySelector('img').src = URL.createObjectURL(r.blob);
       v.classList.remove('hidden');
-      v.querySelector('.close').addEventListener('click', () => v.classList.add('hidden'));
-      v.addEventListener('click', ev => { if (ev.target === v) v.classList.add('hidden'); }, { once: true });
+      openModal();
+      v.querySelector('.close').addEventListener('click', closeSheet);
+      v.addEventListener('click', ev => { if (ev.target === v) closeSheet(); }, { once: true });
     });
   }
 

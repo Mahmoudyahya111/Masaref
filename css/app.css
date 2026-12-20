@@ -77,7 +77,11 @@ body{
   animation:up .22s ease}
 @keyframes up{from{transform:translateY(18px);opacity:.6}to{transform:none;opacity:1}}
 .grab{width:40px;height:4px;border-radius:99px;background:var(--line);margin:2px auto 12px}
-.sheetTitle{font-size:17px;font-weight:700;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.sheetHead{position:sticky;top:0;z-index:3;background:var(--bg);padding:2px 0 10px;margin-bottom:2px}
+.sheetTitle{font-size:17px;font-weight:700;margin:0;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheetX{border:0;background:var(--card);color:var(--ink);width:38px;height:38px;border-radius:50%;
+  font-size:17px;line-height:1;box-shadow:var(--shadow);cursor:pointer;font-family:inherit;flex:none}
+.sheetX:active{transform:scale(.95)}
 .amountInput{width:100%;border:0;background:var(--card);border-radius:14px;padding:16px;
   font-size:34px;font-weight:700;letter-spacing:-.02em;color:var(--ink);text-align:center;
   font-variant-numeric:tabular-nums;box-shadow:var(--shadow)}
