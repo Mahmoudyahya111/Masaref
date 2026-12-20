@@ -270,10 +270,7 @@
       (st.budget > 0 && !(st.dailyBudget > 0)
         ? '<div class="card" style="margin-top:10px;padding:12px"><div style="font-size:13.5px">' + t('oldMonthlyKept') + ' ' +
           window.UI.money(st.budget) + '</div>' +
-          '<div class="progress" style="text-align:start;margin-top:4px">' + t('thatIsAbout') + ' ' +
-          window.UI.money(Math.max(1, Math.round(st.budget / daysIn(window.DB.nowMonth())))) + ' ' + t('aMonth') + '</div>' +
-          '<button class="btn ghost sm" id="useSug" style="margin-top:8px">' + t('useSuggested') + ' ' +
-          window.UI.money(Math.max(1, Math.round(st.budget / daysIn(window.DB.nowMonth())))) + '</button></div>'
+          '<div class="progress" style="text-align:start;margin-top:4px">' + t('derivedHint') + '</div></div>'
         : '') +
       '<button class="btn ghost sm" id="saveSet">' + t('save') + '</button></div>';
 
