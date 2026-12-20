@@ -25,6 +25,10 @@
       window.UI.activeAccounts().map(a => '<button class="chip' + (st.accFilter === a.id ? ' on' : '') + '" data-af="' + a.id + '">' + esc(window.UI.accLabel(a)) + '</button>').join('') +
       '</div></div>';
 
+    html += '<div class="card"><h3>' + t('saveMonthPdf') + '</h3>' +
+      '<div class="progress" style="text-align:start;margin-bottom:8px">' + t('reportHint') + '</div>' +
+      '<button class="btn sm" id="repBtn">' + t('saveMonthPdf') + '</button></div>';
+
     html += '<div class="card"><h3>' + t('monthVsLast') + '</h3>';
     html += '<div class="stat"><span>' + t('total') + '</span><b>' + window.UI.money(r.total) + '</b></div>';
     html += '<div class="stat"><span>' + t('entriesCount') + '</span><b>' + r.count + '</b></div>';
@@ -66,6 +70,9 @@
       html += '</div>';
     }
     $('#view').innerHTML = html;
+    const rb = $('#repBtn');
+    if (rb) rb.addEventListener('click', () => window.Report.printMonth(st.mk));
+
     $('#view').querySelectorAll('[data-af]').forEach(b => b.addEventListener('click', () => {
       st.accFilter = b.dataset.af;
       renderInsights();

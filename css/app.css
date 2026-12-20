@@ -190,3 +190,36 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .mTotal,.stat b,.rowAmt,.dayHead span:last-child,.impAmt,.stmtBox b,.stmtRow .sa,.stmtCat b{
   unicode-bidi:isolate;direction:ltr
 }
+
+/* ---------- printable monthly statement ---------- */
+#printRoot{display:none}
+@media print{
+  #app,#sheet,#viewer,.toast,#printRoot{display:none!important}
+  html,body{background:#fff!important}
+  #printRoot{display:block!important;color:#111;background:#fff;
+    font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans Arabic",Arial,sans-serif;
+    font-size:9.6pt;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4;margin:12mm}
+  #printRoot h2{page-break-after:avoid}
+  .rep-table{page-break-inside:avoid}
+  .rep-head{border-bottom:2px solid #0f766e;padding-bottom:6px;margin-bottom:10px}
+  .rep-brand{font-size:9pt;letter-spacing:.14em;text-transform:uppercase;color:#0f766e;font-weight:700}
+  .rep-head h1{margin:2px 0 1px;font-size:18pt}
+  .rep-period{font-size:9.5pt;color:#555}
+  #printRoot h2{font-size:10.5pt;margin:11px 0 5px;color:#0f766e;letter-spacing:.03em}
+  .rep-table{width:100%;border-collapse:collapse;font-size:9.5pt}
+  .rep-table th,.rep-table td{text-align:start;padding:3px 5px;border-bottom:1px solid #e3e3e3;vertical-align:top}
+  .rep-table thead th{font-size:8.5pt;color:#666;border-bottom:1px solid #bbb;text-transform:uppercase;letter-spacing:.04em}
+  .rep-table td:not(:first-child),.rep-table th:not(:first-child){text-align:end;font-variant-numeric:tabular-nums}
+  .rep-table .good{color:#0f766e}.rep-table .bad{color:#b42318}
+  .rep-note{font-size:9pt;color:#666;margin-top:4px}
+  .num{unicode-bidi:isolate;direction:ltr}
+  .rep-chart{direction:ltr}
+  .rep-empty{margin-top:30px;font-size:12pt;color:#444;border:1px dashed #bbb;padding:18px;text-align:center}
+  .rep-chart{display:flex;align-items:flex-end;gap:2px;height:52px;border-bottom:1px solid #ccc;padding-top:4px;page-break-inside:avoid}
+  .rep-bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:52px}
+  .rep-barFill{width:70%;background:#0f766e;border-radius:1px 1px 0 0;min-height:1px}
+  .rep-bar span{font-size:6.5pt;color:#888;margin-top:2px;height:8px}
+  .rep-read{margin:0;padding-inline-start:16px}
+  .rep-read li{margin-bottom:4px}
+}
