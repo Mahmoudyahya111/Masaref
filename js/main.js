@@ -14,9 +14,7 @@
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
     document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
-      window.UI.state.tab = b.dataset.tab;
-      window.UI.render();
-      window.scrollTo(0, 0);
+      window.UI.goTab(b.dataset.tab);
     }));
 
     $('#fab').addEventListener('click', () => window.UI.openSheet(null));
@@ -40,12 +38,11 @@
     if (window.Sync && window.Sync.enabled()) window.Sync.init().catch(() => {});
 
     if ('serviceWorker' in navigator) {
-      const hadController = !!navigator.serviceWorker.controller;
       let reloaded = false;
+      let updated = false;      // only a real update triggers a reload, never the first install
 
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        // a new build took over: load it once, quietly
-        if (!hadController || reloaded) return;
+        if (!updated || reloaded) return;
         reloaded = true;
         location.reload();
       });
@@ -60,6 +57,7 @@
           if (!nw) return;
           nw.addEventListener('statechange', () => {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              updated = true;
               nw.postMessage({ type: 'SKIP_WAITING' });
             }
           });

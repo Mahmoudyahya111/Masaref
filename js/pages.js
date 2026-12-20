@@ -168,6 +168,7 @@
     });
     html += '<button class="btn" id="impAdd" style="margin-top:12px">' + t('addSelected') + '</button></div>';
     $('#impReview').innerHTML = html;
+    if (!keep) window.UI.navPush({ type: 'review' });
 
     $('#impAdd').addEventListener('click', async () => {
       const addBtn = $('#impAdd');
@@ -208,6 +209,14 @@
       window.UI.toast(t('importDone') + ' ' + n);
       window.StatementPage.open(rec.id);
     });
+  }
+
+  function cancelReview() {
+    imp = { items: [], kind: '', name: '', file: null };
+    const r = $('#impReview');
+    if (r) r.innerHTML = '';
+    const p = $('#impProg');
+    if (p) p.classList.add('hidden');
   }
 
   async function renderLog() {
@@ -412,5 +421,5 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
-  window.Pages = { renderInsights, renderImport, renderSettings };
+  window.Pages = { renderInsights, renderImport, renderSettings, cancelReview };
 })();

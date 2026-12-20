@@ -260,7 +260,40 @@
       '<button class="chip' + (c.id === selected ? ' on' : '') + '" data-cat="' + c.id + '">' + c.e + ' ' + esc(catName(c)) + '</button>').join('');
   }
 
-  let histDepth = 0, ignorePop = false;
+  /* ---------- navigation stack ---------- */
+  const stack = [];
+
+  function navPush(entry) {
+    stack.push(entry);
+    try { history.pushState({ depth: stack.length }, ''); } catch (e) {}
+  }
+  function navBack() {
+    // only walk history when the entry on top is exactly the one we pushed; never leave the app by accident
+    const top = history.state && history.state.depth;
+    if (stack.length && top === stack.length) { history.back(); return; }
+    stack.length = 0;
+  }
+  function setTab(name) {
+    state.tab = name;
+    render();
+    window.scrollTo(0, 0);
+  }
+  function goTab(name) {
+    if (name === state.tab && stack.length === 0) return;
+    const n = stack.length;
+    if (n > 0) {
+      // leaving a deeper level through the tab bar: drop every level we pushed, then land on the tab
+      stack.length = 0;
+      try { history.go(-n); } catch (e) {}
+      setTimeout(() => {
+        setTab(name);
+        if (name !== 'home') navPush({ type: 'tab', from: 'home' });
+      }, 60);
+      return;
+    }
+    setTab(name);
+    if (name !== 'home') navPush({ type: 'tab', from: 'home' });
+  }
 
   function hideModals() {
     document.body.style.overflow = '';
@@ -272,20 +305,23 @@
     editing = null;
   }
   function openModal() {
+    if (document.body.style.overflow === 'hidden') return;  // already a modal level
     document.body.style.overflow = 'hidden';
-    histDepth++;
-    try { history.pushState({ modal: 1 }, ''); } catch (e) {}
+    navPush({ type: 'modal' });
   }
-  // close by any means (X, backdrop, save): drop the DOM and give the history entry back
+  // closing by X, backdrop or after saving gives the history entry back
   function closeSheet() {
     hideModals();
-    if (histDepth > 0) { histDepth--; ignorePop = true; history.back(); }
+    navBack();
   }
-  // back button / gesture
+
   window.addEventListener('popstate', () => {
-    if (ignorePop) { ignorePop = false; return; }
-    if (histDepth > 0) histDepth--;
-    hideModals();
+    const e = stack.pop();
+    if (!e) return;                       // nothing of ours left: the app may leave
+    if (e.type === 'modal') { hideModals(); return; }
+    if (e.type === 'tab') { setTab(e.from || 'home'); return; }
+    if (e.type === 'review') { if (window.Pages && window.Pages.cancelReview) window.Pages.cancelReview(); return; }
+    if (e.type === 'statement') { setTab('import'); return; }
   });
 
   function openSheet(exp) {
@@ -550,5 +586,5 @@
     else window.Pages.renderSettings();
   }
 
-  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, activeAccounts, accountName, accLabel, isIn, isOut, isMove };
+  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, navPush, navBack, stack };
 })();

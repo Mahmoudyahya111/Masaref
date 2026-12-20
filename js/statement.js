@@ -90,10 +90,7 @@
     $('#fab').style.display = 'none';
 
     $('#stmtPdf').addEventListener('click', () => window.print());
-    $('#stmtBack').addEventListener('click', () => {
-      window.UI.state.tab = 'import';
-      window.UI.render();
-    });
+    $('#stmtBack').addEventListener('click', () => { window.UI.navBack(); });
     const ob = $('#stmtOrig');
     if (ob) ob.addEventListener('click', async () => {
       const full = await window.DB.getStatement(rec.id);
@@ -108,6 +105,7 @@
     const rec = await window.DB.getStatement(id);
     if (!rec) return;
     window.UI.state.tab = 'statement';
+    window.UI.navPush({ type: 'statement' });
     render(rec);
     window.scrollTo(0, 0);
   }
