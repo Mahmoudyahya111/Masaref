@@ -148,19 +148,20 @@
     const perDay = new Array(days + 1).fill(0);
     for (const e of curOut) perDay[dayNum(e.date)] += Number(e.amount) || 0;
     const max = Math.max.apply(null, perDay.slice(1).concat([1]));
-    let bars = '';
+    let bars = '', axis = '';
     for (let d = 1; d <= chartDays; d++) {
-      const h = Math.round((perDay[d] / max) * 46);
-      bars += '<div class="rep-bar"><div class="rep-barFill" style="height:' + (h || 1) + 'px"></div>' +
-        (d % 5 === 0 || d === 1 ? '<span>' + d + '</span>' : '') + '</div>';
+      const v = perDay[d];
+      const h = v > 0 ? Math.max(3, Math.round((v / max) * 68)) : 0;
+      bars += '<div class="rep-bar"><div class="rep-barFill" style="height:' + h + 'px"></div></div>';
+      if (d % 5 === 0) axis += '<span style="left:' + (((d - 0.5) / chartDays) * 100).toFixed(2) + '%">' + d + '</span>';
     }
     const chart = '<h2>' + (L() === 'ar' ? 'الصرف على الشهر' : 'Spending across the month') + '</h2>' +
-      '<div class="rep-chart">' + bars + '</div>';
+      '<div class="rep-chart"><div class="rep-bars">' + bars + '</div><div class="rep-axis">' + axis + '</div></div>';
 
     /* biggest + repeated */
     const biggest = curOut.slice().sort((a, b) => b.amount - a.amount).slice(0, 5).map(e => {
       const c = window.DB.catById(cats, e.cat);
-      return '<tr><td>' + esc(fmtDay(e.date)) + '</td><td>' + esc(e.note || catName(c)) + '</td><td>' + money(e.amount) + '</td></tr>';
+      return '<tr><td class="c-date">' + esc(fmtDay(e.date)) + '</td><td class="c-note">' + esc(e.note || catName(c)) + '</td><td class="c-amt">' + money(e.amount) + '</td></tr>';
     }).join('');
     const notes = new Map();
     for (const e of curOut) {
@@ -173,7 +174,7 @@
     const repeated = [...notes.values()].filter(x => x.n > 1).sort((a, b) => b.amt - a.amt).slice(0, 5).map(x =>
       '<tr><td>' + esc(x.label) + '</td><td>' + x.n + '</td><td>' + money(x.amt) + '</td></tr>').join('');
     const lists = '<h2>' + (L() === 'ar' ? 'أكبر المصاريف' : 'Biggest single expenses') + '</h2>' +
-      '<table class="rep-table"><tbody>' + biggest + '</tbody></table>' +
+      '<table class="rep-table rep-big"><colgroup><col style="width:23%"><col><col style="width:26%"></colgroup><tbody>' + biggest + '</tbody></table>' +
       (repeated ? '<h2>' + (L() === 'ar' ? 'أماكن بتتكرر' : 'Places you keep paying') + '</h2>' +
         '<table class="rep-table"><thead><tr><th></th><th>#</th><th>' + t('total') + '</th></tr></thead><tbody>' + repeated + '</tbody></table>' : '');
 
