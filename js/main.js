@@ -37,6 +37,26 @@
 
     if (window.Sync && window.Sync.enabled()) window.Sync.init().catch(() => {});
 
+    // build check that does not depend on service-worker update timing
+    (function () {
+      const mine = window.APP_BUILD || '';
+      const check = async () => {
+        try {
+          const r = await fetch('version.json?ts=' + Date.now(), { cache: 'no-store' });
+          if (!r.ok) return;
+          const j = await r.json();
+          if (j && j.build && j.build !== mine) {
+            const u = new URL(location.href);
+            u.searchParams.set('v', j.build);
+            location.replace(u.href);          // fresh HTML from the network, once
+          }
+        } catch (e) {}
+      };
+      setTimeout(check, 1200);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      window.addEventListener('online', check);
+    })();
+
     if ('serviceWorker' in navigator) {
       const BUILD = window.APP_BUILD || '1';
 

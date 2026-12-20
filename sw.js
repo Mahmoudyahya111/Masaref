@@ -1,12 +1,12 @@
 /* Masareef — offline shell */
-const BUILD = 'v29';
+const BUILD = 'v30';
 const CACHE = 'masareef-' + BUILD;
 const FILES = [
   './', 'index.html', 'css/app.css',
   'js/i18n.js', 'js/db.js', 'js/parse.js', 'js/insights.js',
   'js/importer.js', 'js/statement.js', 'js/ui.js', 'js/pages.js', 'js/main.js',
   'js/sync.js', 'js/firebase-config.js',
-  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'
+  'version.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 
 self.addEventListener('install', e => {
