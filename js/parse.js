@@ -120,7 +120,7 @@
       if (!desc || desc.length < 2) { pending = null; continue; }
       if (!date) { pending = null; continue; }
 
-      const dir = (IN_WORDS.test(line) && !OUT_WORDS.test(line)) ? 'in' : 'out';
+      const dir = (IN_WORDS.test(line) && !/(payment|purchase|debit|withdraw|pos |atm |cash)/i.test(line)) ? 'in' : 'out';
       const cents = Math.round(Math.abs(amount) * 100);
       if (cents === 0 || cents > 100000000) { pending = null; continue; } // 0 or over 1,000,000 EGP
 

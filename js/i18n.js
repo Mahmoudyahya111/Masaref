@@ -21,7 +21,7 @@
       importTitle: 'Import a statement', importHint: 'Bank PDF, wallet or InstaPay screenshot, CSV, or paste the text. Nothing is saved until you review it.',
       pickFile: 'Choose a file', orPaste: 'Or paste statement text',
       parse: 'Read statement', parsing: 'Reading…', ocrWorking: 'Reading the image, this takes a few seconds…',
-      found: 'Found', foundLines: 'transactions', addSelected: 'Add selected', noneFound: 'No transactions found. Try a clearer file, or paste the text.',
+      found: 'Found', foundLines: 'transactions', foundLines1: 'transaction', noLines: 'no transactions', addSelected: 'Add selected', noneFound: 'No transactions found. Try a clearer file, or paste the text.',
       review: 'Review before saving', statementLog: 'Imported statements', noStatements: 'No statements imported yet.',
       settings: 'Settings', language: 'Language', budget: 'Monthly budget', budgetHint: 'Leave 0 for none',
       currency: 'Currency', categories: 'Categories', backup: 'Backup', exportBackup: 'Export backup (JSON)',
@@ -45,6 +45,8 @@
       budgetLeft: 'Budget left', budgetSpent: 'spent of',
       dayTotal: 'Day total', entriesCount: 'Entries',
       ofTotal: 'of total', change: 'change', other: 'Other',
+      statement: 'Statement', moneyIn: 'Money in', moneyOut: 'Money out', net: 'Net',
+      savePdf: 'Save as PDF', openOriginal: 'Open original file', back: 'Back',
       install: 'Install', installTitle: 'Put Masareef on your home screen', installHint: 'Opens full screen like a normal app and works offline.'
     },
     ar: {
@@ -67,7 +69,7 @@
       importTitle: 'استيراد كشف حساب', importHint: 'كشف بنك PDF، سكرين شوت محفظة أو إنستاباي، CSV، أو الصق النص. مفيش حاجة بتتحفظ قبل ما تراجعها.',
       pickFile: 'اختر ملف', orPaste: 'أو الصق نص الكشف',
       parse: 'اقرأ الكشف', parsing: 'جاري القراءة…', ocrWorking: 'بقرأ الصورة، خد شوية ثواني…',
-      found: 'تم إيجاد', foundLines: 'عملية', addSelected: 'أضف المحدد', noneFound: 'مفيش عمليات. جرّب ملف أوضح أو الصق النص.',
+      found: 'تم إيجاد', foundLines: 'عمليات', foundLines1: 'عملية', noLines: 'بدون عمليات', addSelected: 'أضف المحدد', noneFound: 'مفيش عمليات. جرّب ملف أوضح أو الصق النص.',
       review: 'راجع قبل الحفظ', statementLog: 'الكشوف المستوردة', noStatements: 'مفيش كشوف مستوردة.',
       settings: 'الإعدادات', language: 'اللغة', budget: 'ميزانية الشهر', budgetHint: 'سيبها 0 لو مفيش',
       currency: 'العملة', categories: 'الفئات', backup: 'نسخة احتياطية', exportBackup: 'تصدير نسخة (JSON)',
@@ -91,6 +93,8 @@
       budgetLeft: 'فاضل من الميزانية', budgetSpent: 'مصروف من',
       dayTotal: 'إجمالي اليوم', entriesCount: 'عمليات',
       ofTotal: 'من الإجمالي', change: 'تغيير', other: 'أخرى',
+      statement: 'كشف حساب', moneyIn: 'داخل', moneyOut: 'خارج', net: 'الصافي',
+      savePdf: 'حفظ PDF', openOriginal: 'افتح الملف الأصلي', back: 'رجوع',
       install: 'تثبيت', installTitle: 'ثبّت مصاريف على الشاشة الرئيسية', installHint: 'بيفتح ملء الشاشة زي أي تطبيق وبيشتغل بدون نت.'
     }
   };

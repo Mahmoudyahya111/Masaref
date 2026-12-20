@@ -63,7 +63,7 @@
   }
 
   /* ---------------- import ---------------- */
-  let imp = { items: [], kind: '', name: '' };
+  let imp = { items: [], kind: '', name: '', file: null };
 
   function renderImport() {
     const st = window.UI.state;
@@ -116,6 +116,7 @@
         prog.textContent = t('noneFound') + (res.kind === 'pdf' ? ' ' + t('hintPdf') : '');
         return;
       }
+      imp.file = file;
       showReview(res.items, res.kind, file.name);
     } catch (e) {
       prog.classList.remove('hidden');
@@ -124,10 +125,10 @@
   }
 
   function showReview(items, kind, name, keep) {
-    imp = { items: keep ? imp.items : items, kind: keep ? imp.kind : kind, name: keep ? imp.name : name };
+    imp = { items: keep ? imp.items : items, kind: keep ? imp.kind : kind, name: keep ? imp.name : name, file: imp.file };
     const st = window.UI.state;
     let html = '<div class="card"><h3>' + t('review') + '</h3>' +
-      '<div class="progress">' + t('found') + ' ' + items.length + ' ' + t('foundLines') + ' · ' + esc(name) + '</div>';
+      '<div class="progress">' + t('found') + ' ' + items.length + ' ' + (items.length === 1 ? t('foundLines1') : t('foundLines')) + ' · ' + esc(name) + '</div>';
     items.forEach((it, i) => {
       const on = it.dir === 'out';
       html += '<div class="impRow">' +
@@ -158,13 +159,22 @@
         n++;
       }
       if (!n) return;
-      await window.DB.addStatement({ id: 'st' + Date.now(), name: imp.name, at: Date.now(), count: n, kind: imp.kind });
-      imp = { items: [], kind: '', name: '' };
+      const rec = {
+        id: 'st' + Date.now(), name: imp.name, at: Date.now(), count: n, kind: imp.kind,
+        title: (function(){ const d = (imp.items.map(i=>i.date).sort()[0] || ''); if (!d) return imp.name; const dt = new Date(d + 'T12:00:00'); return dt.toLocaleDateString(L() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { month: 'long', year: 'numeric' }); })(),
+        hasFile: !!imp.file,
+        items: imp.items.map((it, i) => {
+          const sel = document.querySelector('[data-cat-sel="' + i + '"]');
+          return { date: it.date, desc: it.desc, amount: it.amount, dir: it.dir, cat: sel ? sel.value : it.cat };
+        })
+      };
+      if (imp.file) rec.file = imp.file;
+      await window.DB.addStatement(rec);
+      imp = { items: [], kind: '', name: '', file: null };
       $('#impReview').innerHTML = '';
       await window.UI.refresh();
-      window.UI.state.tab = 'import';
-      renderImport();
       window.UI.toast(t('importDone') + ' ' + n);
+      window.StatementPage.open(rec.id);
     });
   }
 
@@ -175,9 +185,10 @@
     if (!rows.length) { el.textContent = t('noStatements'); return; }
     el.classList.remove('progress');
     el.innerHTML = rows.slice(0, 8).map(r =>
-      '<div class="stat"><span>' + esc(r.name) + '<br><small style="color:var(--muted)">' +
-      new Date(r.at).toLocaleDateString(L() === 'ar' ? 'ar-EG' : 'en-GB') + '</small></span><b>' +
-      r.count + ' ' + t('foundLines') + '</b></div>').join('');
+      '<div class="stat" data-open="' + r.id + '" style="cursor:pointer"><span>' + esc(r.name) + '<br><small style="color:var(--muted)">' +
+      new Date(r.at).toLocaleDateString(L() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB') + '</small></span><b>' +
+      r.count + ' ' + (r.count === 1 ? t('foundLines1') : t('foundLines')) + ' ›</b></div>').join('');
+    el.querySelectorAll('[data-open]').forEach(x => x.addEventListener('click', () => window.StatementPage.open(x.dataset.open)));
   }
 
   /* ---------------- settings ---------------- */

@@ -87,6 +87,7 @@
   const delReceipt = id => run('receipts', 'readwrite', s => s.delete(id));
 
   const addStatement = rec => run('statements', 'readwrite', s => s.put(rec));
+  const getStatement = id => run('statements', 'readonly', s => s.get(id));
   const allStatements = () => run('statements', 'readonly', s => s.getAll()).then(r => (r || []).sort((a, b) => b.at - a.at));
 
   async function categories() {
@@ -149,7 +150,7 @@
 
   window.DB = {
     DEFAULT_CATS, categories, catById, addExpense, putExpense, allExpenses, delExpense,
-    putReceipt, getReceipt, delReceipt, addStatement, allStatements,
+    putReceipt, getReceipt, delReceipt, addStatement, allStatements, getStatement,
     get, set, todayStr, monthKey, nowMonth, shiftMonth, exportAll, importAll, clearAll, blobToDataUrl
   };
 })();
