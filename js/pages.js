@@ -24,7 +24,7 @@
 
     if (!r.count) {
       $('#view').innerHTML = '<div class="card empty"><span class="big">💡</span>' + t('noSpend') +
-        '<div style="margin-top:6px;font-size:13.5px">' + t('noSpendHint') + '</div></div>' + window.UI.budgetBlock() + pdfCard;
+        '<div style="margin-top:6px;font-size:13.5px">' + t('noSpendHint') + '</div></div>' + window.UI.accountsTotalCard() + window.UI.budgetBlock() + pdfCard;
       const eb = $('#repBtn'); if (eb) eb.addEventListener('click', () => window.Report.printMonth(st.mk));
       return;
     }
@@ -34,6 +34,7 @@
       window.UI.activeAccounts().map(a => '<button class="chip' + (st.accFilter === a.id ? ' on' : '') + '" data-af="' + a.id + '">' + esc(window.UI.accLabel(a)) + '</button>').join('') +
       '</div></div>';
 
+    html += window.UI.accountsTotalCard();
     html += window.UI.budgetBlock();
     html += pdfCard;
 
@@ -272,7 +273,8 @@
           window.UI.money(st.budget) + '</div>' +
           '<div class="progress" style="text-align:start;margin-top:4px">' + t('derivedHint') + '</div></div>'
         : '') +
-      '<button class="btn ghost sm" id="saveSet">' + t('save') + '</button></div>';
+      '<button class="btn ghost sm" id="saveSet">' + t('save') + '</button>' +
+      '<div class="progress" style="text-align:start;margin-top:8px;font-size:11.5px">Build ' + (window.APP_BUILD || '—') + '</div></div>';
 
     html += '<div class="card"><h3>' + t('accounts') + '</h3>';
     for (const a of st.accounts) {

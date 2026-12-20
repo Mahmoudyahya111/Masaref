@@ -1,5 +1,6 @@
 /* Masareef — offline shell */
-const CACHE = 'masareef-v24';
+const BUILD = 'v25';
+const CACHE = 'masareef-' + BUILD;
 const FILES = [
   './', 'index.html', 'css/app.css',
   'js/i18n.js', 'js/db.js', 'js/parse.js', 'js/insights.js',
@@ -13,7 +14,25 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    const hadOld = keys.some(k => k !== CACHE);          // an update, not the first install
+    await self.clients.claim();
+    if (hadOld) {
+      // GitHub Pages serves HTML with max-age=600, so reload through a build-stamped URL to bypass it
+      const cs = await self.clients.matchAll({ type: 'window' });
+      for (const c of cs) {
+        try {
+          const u = new URL(c.url);
+          if (u.searchParams.get('v') !== BUILD) {
+            u.searchParams.set('v', BUILD);
+            await c.navigate(u.href);                     // once: the new page already carries ?v=BUILD
+          }
+        } catch (err) {}
+      }
+    }
+    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+  })());
 });
 
 self.addEventListener('message', e => {

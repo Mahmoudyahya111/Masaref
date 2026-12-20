@@ -38,16 +38,9 @@
     if (window.Sync && window.Sync.enabled()) window.Sync.init().catch(() => {});
 
     if ('serviceWorker' in navigator) {
-      let reloaded = false;
-      let updated = false;      // only a real update triggers a reload, never the first install
+      const BUILD = window.APP_BUILD || '1';
 
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!updated || reloaded) return;
-        reloaded = true;
-        location.reload();
-      });
-
-      navigator.serviceWorker.register('sw.js').then(reg => {
+      navigator.serviceWorker.register('sw.js?v=' + BUILD, { updateViaCache: 'none' }).then(reg => {
         const check = () => reg.update().catch(() => {});
         check();
         document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
@@ -57,8 +50,7 @@
           if (!nw) return;
           nw.addEventListener('statechange', () => {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              updated = true;
-              nw.postMessage({ type: 'SKIP_WAITING' });
+              nw.postMessage({ type: 'SKIP_WAITING' });   // the worker then reloads clients onto ?v=<build>
             }
           });
         });

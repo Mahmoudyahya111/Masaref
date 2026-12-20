@@ -18,6 +18,26 @@
   const isOut = e => !isMove(e) && !isIn(e);
   const activeAccounts = () => state.accounts.filter(a => !a.archived);
 
+  function accountsTotal() {
+    const b = balances();
+    let sum = 0, unknown = 0;
+    for (const a of activeAccounts()) {
+      const v = b.get(a.id);
+      if (v && v.value != null) sum += v.value; else unknown++;
+    }
+    return { sum, unknown, archived: state.accounts.filter(a => a.archived).length };
+  }
+  function accountsTotalInner() {
+    const tt = accountsTotal();
+    return '<div class="accTotal"><div class="accTotalLbl">' + t('totalAcross') + '</div>' +
+      '<div class="accTotalVal">' + money(tt.sum) + '</div>' +
+      (tt.unknown ? '<div class="accNote">' + t('totalPartial') + '</div>' : '') +
+      (tt.archived ? '<div class="accNote">' + t('archivedNotCounted') + '</div>' : '') + '</div>';
+  }
+  function accountsTotalCard() {
+    return '<div class="card">' + accountsTotalInner() + '</div>';
+  }
+
   function balances(expenses) {
     const m = new Map(), n = new Map();
     for (const a of state.accounts) { m.set(a.id, 0); n.set(a.id, 0); }
@@ -262,8 +282,7 @@
         state.expenses.filter(e => isMove(e) && (!e.account || !e.toAccount)).length;
       if (un) rows += '<div class="stat"><span>' + t('unassigned') + ' · ' + un + '</span>' +
         '<b><button class="linkbtn" data-assign="1" style="font-size:13px">' + t('assignAll') + ' ' + un + ' ›</button></b></div>';
-      if (allKnown) rows += '<div class="stat"><span><b>' + t('totalBalance') + '</b></span><b>' + money(sumAll) + '</b></div>';
-      html += '<div class="card"><h3>' + t('accounts') + '</h3>' + rows + '</div>';
+      html += '<div class="card"><h3>' + t('accounts') + '</h3>' + accountsTotalInner() + rows + '</div>';
     }
 
     if (hasIn) {
@@ -715,5 +734,5 @@
     else window.Pages.renderSettings();
   }
 
-  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, navPush, navBack, stack, budgetBlock };
+  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, accountsTotal, accountsTotalCard, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, navPush, navBack, stack, budgetBlock };
 })();
