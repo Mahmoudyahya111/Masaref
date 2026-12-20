@@ -234,7 +234,7 @@
         ? (ss.email ? ss.email : t('syncSignedIn')) + (ss.pending > 0 ? ' · ' + ss.pending + ' ' + t('syncPending') : '')
         : t('syncSignedOut');
       html += '<div class="card"><h3>' + t('sync') + '</h3>' +
-        '<div class="stat"><span>' + line + '</span><b>' + (ss.signedIn ? '☁️' : '📴') + '</b></div>' +
+        '<div class="stat"><span>' + line + '</span><b><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + (ss.signedIn ? 'var(--accent)' : 'var(--line)') + '"></span></b></div>' +
         '<button class="btn ' + (ss.signedIn ? 'ghost' : '') + ' sm" id="syncBtn" style="margin-top:10px">' +
         (ss.signedIn ? t('syncSignOut') : t('syncSignIn')) + '</button></div>';
     }
