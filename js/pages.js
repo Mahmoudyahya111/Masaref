@@ -231,7 +231,7 @@
     if (window.Sync && window.Sync.enabled()) {
       const ss = window.Sync.status;
       const line = ss.signedIn
-        ? (ss.uid ? t('syncSignedIn') : '') + (ss.status === 'pending' ? ' · ' + t('syncPending') : '')
+        ? (ss.email ? ss.email : t('syncSignedIn')) + (ss.pending > 0 ? ' · ' + ss.pending + ' ' + t('syncPending') : '')
         : t('syncSignedOut');
       html += '<div class="card"><h3>' + t('sync') + '</h3>' +
         '<div class="stat"><span>' + line + '</span><b>' + (ss.signedIn ? '☁️' : '📴') + '</b></div>' +

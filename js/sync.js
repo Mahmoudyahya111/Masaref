@@ -4,7 +4,7 @@
    pushed in the background. Nothing here can block logging or lose an entry. */
 (function () {
   const SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
-  const st = { ready: false, signedIn: false, uid: null, status: 'off', lastSync: 0, error: null, unsubs: [] };
+  const st = { ready: false, signedIn: false, uid: null, email: null, status: 'off', lastSync: 0, error: null, unsubs: [], pending: 0 };
   let fb = null;           // { app, auth, db, mods }
   let busy = false;
 
@@ -30,11 +30,20 @@
       m.authM.onAuthStateChanged(auth, u => {
         st.signedIn = !!u;
         st.uid = u ? u.uid : null;
+        st.email = u ? (u.email || null) : null;
         st.status = u ? 'signed-in' : 'signed-out';
         if (u) { startPull(); pushOutbox(); }
         else stopPull();
         document.dispatchEvent(new Event('sync-status'));
       });
+      // retry quietly: rules may not be published yet, the network may be gone
+      setInterval(() => {
+        if (st.signedIn) window.DB.outboxCount().then(n => {
+          st.pending = n;
+          if (n > 0 && !busy) pushOutbox();
+          document.dispatchEvent(new Event('sync-status'));
+        }).catch(() => {});
+      }, 60000);
       st.ready = true;
       st.status = 'ready';
     } catch (e) {
@@ -73,6 +82,7 @@
     busy = true;
     try {
       const rows = await window.DB.allOutbox();
+      st.pending = rows.length;
       for (const row of rows) {
         const col = { entry: 'entries', receipt: 'receipts', statement: 'statements' }[row.kind];
         if (!col) { await window.DB.delOutbox(row.id); continue; }
@@ -82,11 +92,14 @@
         await window.DB.delOutbox(row.id);
       }
       st.status = 'synced';
+      st.error = null;
+      st.pending = 0;
       st.lastSync = Date.now();
       document.dispatchEvent(new Event('sync-status'));
     } catch (e) {
+      // permission-denied until the rules are published, or no network: keep the queue, say nothing loud
       st.status = 'pending';
-      st.error = e.message;
+      st.error = (e && e.code) ? e.code : 'offline';
       document.dispatchEvent(new Event('sync-status'));
     } finally { busy = false; }
   }
