@@ -370,13 +370,19 @@
     $('#view').querySelectorAll('[data-setbal]').forEach(b => b.addEventListener('click', async ev => {
       ev.stopPropagation();
       const a = state.accounts.find(x => x.id === b.dataset.setbal);
-      const v = prompt(t('opening') + ' — ' + a.name, a.opening == null ? '' : a.opening);
+      const current = (() => { const bb = balances().get(a.id); return bb && bb.value != null ? bb.value : null; })();
+      const v = prompt(t('setBalanceNow') + ' — ' + accLabel(a), current == null ? '' : current);
       if (v === null) return;
       const num = parseFloat(String(v).replace(/[^\d.-]/g, ''));
       if (isNaN(num)) return;
-      a.opening = num;
+      // what he types becomes the balance he has right now: keep the entries, store the difference as the opening offset
+      const bb = balances().get(a.id);
+      const delta = bb ? Number(bb.delta) || 0 : 0;
+      a.opening = num - delta;
+      a.adjust = { at: window.DB.todayStr(), balance: num };
       await window.DB.putAccount(a);
       await refresh();
+      toast(t('balanceSet') + ' ' + money(num));
     }));
     const asg = $('#view').querySelector('[data-assign]');
     if (asg) asg.addEventListener('click', ev => { ev.stopPropagation(); pickAccount(t('assign'), async id => {

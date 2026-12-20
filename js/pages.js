@@ -367,13 +367,17 @@
 
     document.querySelectorAll('[data-accopen]').forEach(b => b.addEventListener('click', async () => {
       const a = st.accounts.find(x => x.id === b.dataset.accopen);
-      const v = prompt(t('opening') + ' — ' + window.UI.accLabel(a), a.opening == null ? '' : a.opening);
+      const cur = window.UI.balances().get(a.id);
+      const v = prompt(t('setBalanceNow') + ' — ' + window.UI.accLabel(a), cur && cur.value != null ? cur.value : '');
       if (v === null) return;
       const num = parseFloat(String(v).replace(/[^\d.-]/g, ''));
       if (isNaN(num)) return;
-      a.opening = num;
+      const delta = cur ? Number(cur.delta) || 0 : 0;
+      a.opening = num - delta;                       // what he types is the balance he has now
+      a.adjust = { at: window.DB.todayStr(), balance: num };
       await window.DB.putAccount(a);
       await window.UI.refresh();
+      window.UI.toast(t('balanceSet') + ' ' + window.UI.money(num));
       renderSettings();
     }));
     document.querySelectorAll('[data-acctoggle]').forEach(b => b.addEventListener('click', async () => {
