@@ -87,6 +87,96 @@
     state.accounts = await window.DB.accounts();
     state.currency = (await window.DB.get('currency', 'EGP')) || 'EGP';
     state.budget = Number(await window.DB.get('budget', 0)) || 0;
+    state.dailyBudget = Number(await window.DB.get('dailyBudget', 0)) || 0;
+    state.budgetStart = await window.DB.get('budgetStart', '');
+    state.budgetEnd = await window.DB.get('budgetEnd', '');
+  }
+
+  /* ---------- daily budget over a period: he sets the amount and the dates, everything else is worked out ---------- */
+  function daysInMonth(mk) {
+    const [y, m] = mk.split('-').map(Number);
+    return new Date(y, m, 0).getDate();
+  }
+  function dparse(ds) { const [y, m, d] = (ds || '').split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); }
+  function dfmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dadd(ds, n) { const d = dparse(ds); d.setDate(d.getDate() + n); return dfmt(d); }
+  function ddiff(a, b) { return Math.round((dparse(b) - dparse(a)) / 86400000); }
+  function bfmt(ds) {
+    const d = dparse(ds);
+    try { return d.toLocaleDateString(window.I18N.getLang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
+    catch (e) { return ds; }
+  }
+
+  function budgetSpan() {
+    const daily = Number(state.dailyBudget || 0);
+    const start = state.budgetStart || window.DB.todayStr();
+    const end = state.budgetEnd || dadd(start, 29);
+    const days = ddiff(start, end) + 1;
+    return { daily, start, end, days: Math.max(1, days) };
+  }
+
+  function budgetBlock() {
+    const sp = budgetSpan();
+    if (!(sp.daily > 0)) return '';
+    const today = window.DB.todayStr();
+    const outs = state.expenses.filter(isOut);
+    const inPeriod = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today);
+    const spent = inPeriod.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const total = sp.daily * sp.days;
+    const left = total - spent;
+    const elapsed = Math.min(sp.days, Math.max(0, ddiff(sp.start, today) + 1));
+    const notStarted = today < sp.start;
+    const ended = today > sp.end;
+    const daysLeft = Math.max(0, sp.days - elapsed);
+
+    const pill = (txt, cls) => '<span class="budPill ' + cls + '">' + txt + '</span>';
+    let status = '', pace = '';
+
+    if (notStarted) {
+      pace = t('notStarted') + ' ' + bfmt(sp.start) + '.';
+    } else if (ended) {
+      pace = t('endedPeriod') + ' ' + bfmt(sp.end) + ' · ' +
+        (left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left));
+      status = pill(left >= 0 ? t('onTrack') : t('behindPlan'), left >= 0 ? 'within' : 'over');
+    } else if (spent === 0) {
+      pace = t('noSpendPeriod');
+      status = pill(t('onTrack'), 'within');
+    } else {
+      const expected = sp.daily * elapsed;         // only elapsed days count towards the pace
+      const diff = spent - expected;
+      status = pill(diff > 0 ? t('behindPlan') : t('aheadPlan'), diff > 0 ? (spent > total ? 'over' : 'close') : 'within');
+      const pacePerDay = spent / elapsed;
+      if (pacePerDay > 0 && total / pacePerDay <= sp.days) {
+        const runDay = Math.ceil(total / pacePerDay);      // day number it runs out
+        const runDate = dadd(sp.start, runDay - 1);
+        const early = sp.days - runDay;
+        pace = t('runOutOn') + ' ' + bfmt(runDate) +
+          (early > 0 ? ', ' + early + ' ' + t('daysEarly') : '') + '.';
+      } else if (daysLeft > 0) {
+        pace = t('canSpend') + ' ' + money(Math.max(0, left) / daysLeft) + ' ' + t('perDayRest') + ' ' + daysLeft + ' ' + t('daysRest') + '.';
+      }
+    }
+
+    const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
+
+    // this week, read from the same daily amount
+    const d = new Date(today + 'T12:00:00');
+    const back = (d.getDay() + 1) % 7;                 // week starts Saturday
+    const wsStr = dfmt(new Date(d.getFullYear(), d.getMonth(), d.getDate() - back));
+    const wSpent = outs.filter(e => e.date >= wsStr && e.date <= today).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const wAllow = sp.daily * 7;
+
+    return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(sp.daily) + '</h3>' +
+      '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' + t('derivedHint') + '</div>' +
+      '<div class="progress" style="text-align:start;margin-bottom:4px;font-size:12.5px">' +
+        bfmt(sp.start) + ' → ' + bfmt(sp.end) + ' · ' + sp.days + ' ' + t('daysWord') + '</div>' +
+      row(t('periodTotal'), money(total) + ' ' + status) +
+      row(t('spentSoFar'), money(spent) + ' · ' + (left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
+        (daysLeft > 0 && !ended ? ' · ' + daysLeft + ' ' + t('daysLeftLabel') : '')) +
+      (pace ? '<div class="budPace">' + pace + '</div>' : '') +
+      row(t('thisWeek'), money(wSpent) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
+        (wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow))) +
+      '</div>';
   }
 
   /* ---------- home ---------- */
@@ -102,8 +192,10 @@
     $('#monthLabel').textContent = monthLabel(mk);
     $('#monthTotal').textContent = money(total);
 
-    const budget = Number(state.budget || 0);
+    const daily = Number(state.dailyBudget || 0);
     let html = '';
+
+    html += budgetBlock();
 
     const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
     if (window.__install && !standalone && !localStorage.getItem('m_install_hide')) {
@@ -120,15 +212,6 @@
         '<div style="margin-top:6px;font-size:13.5px">' + t('noSpendHint') + '</div></div>';
       $('#view').innerHTML = html;
       return;
-    }
-
-    if (budget > 0) {
-      const pct = Math.min(100, Math.round((total / budget) * 100));
-      const left = budget - total;
-      html += '<div class="card"><h3>' + t('budgetLeft') + '</h3>' +
-        '<div class="barTop" style="margin-bottom:8px"><b style="font-size:20px">' + money(Math.max(0, left)) + '</b>' +
-        '<span>' + money(total) + ' / ' + money(budget) + '</span></div>' +
-        '<div class="track"><div class="fill" style="width:' + pct + '%;background:' + (left < 0 ? 'var(--danger)' : 'var(--accent)') + '"></div></div></div>';
     }
 
     const bal = balances();
@@ -605,5 +688,5 @@
     else window.Pages.renderSettings();
   }
 
-  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, navPush, navBack, stack };
+  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, navPush, navBack, stack, budgetBlock };
 })();

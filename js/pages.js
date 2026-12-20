@@ -6,11 +6,15 @@
   const esc = s => window.UI.esc(s);
 
   /* ---------------- insights ---------------- */
+  function daysIn(mk) {
+    const [y, m] = mk.split('-').map(Number);
+    return new Date(y, m, 0).getDate();
+  }
+
   function renderInsights() {
     const st = window.UI.state;
-    const budget = Number(st.budget || 0);
     if (!st.accFilter) st.accFilter = 'all';
-    const r = window.Insights.build(st.expenses, st.cats, st.mk, budget, st.accFilter);
+    const r = window.Insights.build(st.expenses, st.cats, st.mk, 0, st.accFilter);
     $('#monthLabel').textContent = window.UI.monthLabel(st.mk);
     $('#monthTotal').textContent = window.UI.money(r.total);
 
@@ -20,7 +24,7 @@
 
     if (!r.count) {
       $('#view').innerHTML = '<div class="card empty"><span class="big">💡</span>' + t('noSpend') +
-        '<div style="margin-top:6px;font-size:13.5px">' + t('noSpendHint') + '</div></div>' + pdfCard;
+        '<div style="margin-top:6px;font-size:13.5px">' + t('noSpendHint') + '</div></div>' + window.UI.budgetBlock() + pdfCard;
       const eb = $('#repBtn'); if (eb) eb.addEventListener('click', () => window.Report.printMonth(st.mk));
       return;
     }
@@ -30,6 +34,7 @@
       window.UI.activeAccounts().map(a => '<button class="chip' + (st.accFilter === a.id ? ' on' : '') + '" data-af="' + a.id + '">' + esc(window.UI.accLabel(a)) + '</button>').join('') +
       '</div></div>';
 
+    html += window.UI.budgetBlock();
     html += pdfCard;
 
     html += '<div class="card"><h3>' + t('monthVsLast') + '</h3>';
@@ -253,14 +258,29 @@
       '<button class="chip' + (L() === 'ar' ? ' on' : '') + '" data-lang="ar">العربية</button></div>' +
       '<label class="f">' + t('currency') + '</label>' +
       '<input id="curInp" class="inp" value="' + esc(st.currency) + '">' +
-      '<label class="f">' + t('budget') + '</label>' +
-      '<input id="budInp" class="inp" inputmode="decimal" value="' + (st.budget || 0) + '" placeholder="' + t('budgetHint') + '">' +
+      '<label class="f">' + t('dailyAmount') + '</label>' +
+      '<input id="dailyInp" class="inp" inputmode="decimal" value="' + (st.dailyBudget || st.budget || 0) + '" placeholder="' + t('dailyBudgetHint') + '">' +
+      '<label class="f">' + t('periodStart') + '</label>' +
+      '<input id="startInp" class="inp" type="date" value="' + (st.budgetStart || window.DB.todayStr()) + '">' +
+      '<label class="f">' + t('periodEnd') + '</label>' +
+      '<input id="endInp" class="inp" type="date" value="' + (st.budgetEnd || (function () { const e = new Date(); e.setDate(e.getDate() + 30); return e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0'); })()) + '">' +
+      (st.dailyBudget > 0 && st.budgetStart && st.budgetEnd
+        ? '<div class="progress" style="text-align:start;margin-top:6px">' + t('periodTotal') + ': ' +
+          window.UI.money(st.dailyBudget * (Math.round((new Date(st.budgetEnd) - new Date(st.budgetStart)) / 86400000) + 1)) + '</div>' : '') +
+      (st.budget > 0 && !(st.dailyBudget > 0)
+        ? '<div class="card" style="margin-top:10px;padding:12px"><div style="font-size:13.5px">' + t('oldMonthlyKept') + ' ' +
+          window.UI.money(st.budget) + '</div>' +
+          '<div class="progress" style="text-align:start;margin-top:4px">' + t('thatIsAbout') + ' ' +
+          window.UI.money(Math.max(1, Math.round(st.budget / daysIn(window.DB.nowMonth())))) + ' ' + t('aMonth') + '</div>' +
+          '<button class="btn ghost sm" id="useSug" style="margin-top:8px">' + t('useSuggested') + ' ' +
+          window.UI.money(Math.max(1, Math.round(st.budget / daysIn(window.DB.nowMonth())))) + '</button></div>'
+        : '') +
       '<button class="btn ghost sm" id="saveSet">' + t('save') + '</button></div>';
 
     html += '<div class="card"><h3>' + t('accounts') + '</h3>';
     for (const a of st.accounts) {
       html += '<div class="stat"><span>' + esc(window.UI.accLabel(a)) + ' <small style="color:var(--muted)">' + esc(t('type' + (a.type || 'other').charAt(0).toUpperCase() + (a.type || 'other').slice(1)) ) + (a.archived ? ' · ' + t('archive') : '') + '</small></span>' +
-        '<span><button class="linkbtn" data-accopen="' + a.id + '">' + (a.opening == null ? t('setBalance') : window.UI.money(a.opening)) + '</button>' +
+        '<span class="rowBtns"><button class="linkbtn" data-accopen="' + a.id + '">' + (a.opening == null ? t('setBalance') : window.UI.money(a.opening)) + '</button>' +
         '<button class="linkbtn" data-acctoggle="' + a.id + '">' + (a.archived ? t('unarchive') : t('archive')) + '</button></span></div>';
     }
     html += '<div class="btnRow" style="margin-top:10px"><input id="newAcc" class="inp" style="margin:0" placeholder="' + t('newAccount') + '">' +
@@ -307,11 +327,24 @@
 
     $('#saveSet').addEventListener('click', async () => {
       const cur = ($('#curInp').value || 'EGP').trim().toUpperCase() || 'EGP';
-      const bud = parseFloat($('#budInp').value || '0') || 0;
+      const bud = parseFloat($('#dailyInp').value || '0') || 0;
+      const s1 = $('#startInp').value || window.DB.todayStr();
+      const e1 = $('#endInp').value || '';
       await window.DB.set('currency', cur);
-      await window.DB.set('budget', bud);
+      await window.DB.set('dailyBudget', bud);
+      await window.DB.set('budgetStart', s1);
+      await window.DB.set('budgetEnd', e1 || s1);
       await window.UI.refresh();
       window.UI.toast(t('saved'));
+    });
+
+    const sugBtn = $('#useSug');
+    if (sugBtn) sugBtn.addEventListener('click', () => {
+      $('#dailyInp').value = Math.max(1, Math.round(st.budget || 0));
+      $('#startInp').value = window.DB.todayStr();
+      const e = new Date(); e.setDate(e.getDate() + 30);
+      $('#endInp').value = e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0');
+      $('#dailyInp').focus();
     });
 
     document.querySelectorAll('[data-rename]').forEach(b => b.addEventListener('click', async () => {

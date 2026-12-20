@@ -181,7 +181,7 @@
     }
     return {
       app: 'masareef', version: 1, exportedAt: new Date().toISOString(),
-      settings: { lang: await get('lang', 'en'), budget: await get('budget', 0), currency: await get('currency', 'EGP'), cats: await categories() },
+      settings: { lang: await get('lang', 'en'), budget: await get('budget', 0), dailyBudget: await get('dailyBudget', 0), currency: await get('currency', 'EGP'), cats: await categories() },
       expenses, receipts
     };
   }
@@ -194,7 +194,7 @@
       await putReceipt(r.id, blob);
     }
     if (data.settings) {
-      for (const k of ['lang', 'budget', 'currency', 'cats']) if (data.settings[k] != null) await set(k, data.settings[k]);
+      for (const k of ['lang', 'budget', 'dailyBudget', 'currency', 'cats']) if (data.settings[k] != null) await set(k, data.settings[k]);
     }
     return data.expenses.length;
   }
