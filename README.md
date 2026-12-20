@@ -43,3 +43,14 @@ js/main.js            boot, navigation, install prompt
 sw.js                 offline cache
 manifest.webmanifest  installable app metadata
 ```
+
+## Optional cloud sync (Supabase)
+
+The app is local-first: every write lands in the phone's database first and never waits for a network. A Supabase project is only a backup/sync layer on top:
+
+- sign in with the owner's email (magic link), so rows are private per user via row level security
+- an outbox of unsynced changes is kept in IndexedDB; when the network is up the app pushes it and pulls anything new
+- last write wins on `updated_at`, deletes are soft (`deleted = true`) so a delete on one phone does not come back from the other
+- a paused or unreachable project pauses syncing only; logging, statements and insights keep working
+
+Schema: `docs/supabase.sql`. Run it in the app's own project, never in the store projects.
