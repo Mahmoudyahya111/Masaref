@@ -1,0 +1,140 @@
+/* Masareef — optional sync layer.
+   Inert unless window.FIREBASE_CONFIG is present. The phone is always the source of
+   truth for the screen: every write lands in IndexedDB first, then an outbox row is
+   pushed in the background. Nothing here can block logging or lose an entry. */
+(function () {
+  const SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
+  const st = { ready: false, signedIn: false, uid: null, status: 'off', lastSync: 0, error: null, unsubs: [] };
+  let fb = null;           // { app, auth, db, mods }
+  let busy = false;
+
+  const cfg = () => window.FIREBASE_CONFIG || null;
+
+  async function loadMods() {
+    const [appM, authM, fsM] = await Promise.all([
+      import(SDK + 'firebase-app.js'),
+      import(SDK + 'firebase-auth.js'),
+      import(SDK + 'firebase-firestore.js')
+    ]);
+    return { appM, authM, fsM };
+  }
+
+  async function init() {
+    if (!cfg()) { st.status = 'off'; return st; }
+    try {
+      const m = await loadMods();
+      const app = m.appM.initializeApp(cfg());
+      const auth = m.authM.getAuth(app);
+      const db = m.fsM.initializeFirestore(app, { ignoreUndefinedProperties: true });
+      fb = { app, auth, db, mods: m };
+      m.authM.onAuthStateChanged(auth, u => {
+        st.signedIn = !!u;
+        st.uid = u ? u.uid : null;
+        st.status = u ? 'signed-in' : 'signed-out';
+        if (u) { startPull(); pushOutbox(); }
+        else stopPull();
+        document.dispatchEvent(new Event('sync-status'));
+      });
+      st.ready = true;
+      st.status = 'ready';
+    } catch (e) {
+      st.status = 'error';
+      st.error = e.message;
+    }
+    return st;
+  }
+
+  async function signIn() {
+    if (!fb) await init();
+    if (!fb) throw new Error('sync not configured');
+    const provider = new fb.mods.authM.GoogleAuthProvider();
+    try {
+      await fb.mods.authM.signInWithPopup(fb.auth, provider);
+    } catch (e) {
+      if (/popup|blocked|cancelled/i.test(e.code || e.message || '')) {
+        await fb.mods.authM.signInWithRedirect(fb.auth, provider);
+      } else throw e;
+    }
+  }
+
+  async function signOut() {
+    if (fb) await fb.mods.authM.signOut(fb.auth);
+  }
+
+  /* ---------- outbox ---------- */
+  async function queue(kind, id, op, payload) {
+    if (!cfg()) return;
+    await window.DB.putOutbox({ id: kind + ':' + id, kind, docId: id, op, payload, at: Date.now() });
+    if (st.signedIn) setTimeout(pushOutbox, 400);
+  }
+
+  async function pushOutbox() {
+    if (!st.signedIn || busy) return;
+    busy = true;
+    try {
+      const rows = await window.DB.allOutbox();
+      for (const row of rows) {
+        const col = { entry: 'entries', receipt: 'receipts', statement: 'statements' }[row.kind];
+        if (!col) { await window.DB.delOutbox(row.id); continue; }
+        const ref = fb.mods.fsM.doc(fb.db, 'u', st.uid, col, row.docId);
+        if (row.op === 'del') await fb.mods.fsM.deleteDoc(ref);
+        else await fb.mods.fsM.setDoc(ref, row.payload, { merge: true });
+        await window.DB.delOutbox(row.id);
+      }
+      st.status = 'synced';
+      st.lastSync = Date.now();
+      document.dispatchEvent(new Event('sync-status'));
+    } catch (e) {
+      st.status = 'pending';
+      st.error = e.message;
+      document.dispatchEvent(new Event('sync-status'));
+    } finally { busy = false; }
+  }
+
+  /* ---------- pull ---------- */
+  function stopPull() { st.unsubs.forEach(u => { try { u(); } catch (e) {} }); st.unsubs = []; }
+  function startPull() {
+    stopPull();
+    const F = fb.mods.fsM;
+    const watch = (col, apply) => {
+      const q = F.collection(fb.db, 'u', st.uid, col);
+      st.unsubs.push(F.onSnapshot(q, snap => {
+        snap.docChanges().forEach(ch => apply(ch.doc.id, ch.doc.data()));
+      }, err => { st.status = 'pending'; st.error = err.message; }));
+    };
+    watch('entries', (id, d) => applyEntry(id, d));
+    watch('receipts', (id, d) => applyReceipt(id, d));
+    watch('statements', (id, d) => applyStatement(id, d));
+  }
+
+  async function applyEntry(id, d) {
+    const local = (await window.DB.allExpenses()).find(e => e.id === id);
+    if (d.deleted) { if (local) await window.DB.delExpense(id); return; }
+    if (local && (local.updatedAt || 0) > (d.updatedAt || 0)) return;   // local wins
+    await window.DB.putExpense(Object.assign({}, local || {}, {
+      id, amount: d.amount, cat: d.categoryId, note: d.note || '', date: d.spentOn,
+      source: d.source || 'manual', receiptId: d.receiptId || null, dir: d.dir || 'out', updatedAt: d.updatedAt || 0
+    }));
+    if (window.UI && window.UI.refresh) window.UI.refresh();
+  }
+
+  async function applyReceipt(id, d) {
+    if (!d || d.deleted || !d.data) return;
+    const have = await window.DB.getReceipt(id);
+    if (have && have.blob) return;
+    const blob = await (await fetch(d.data)).blob();
+    await window.DB.putReceipt(id, blob);
+  }
+
+  async function applyStatement(id, d) {
+    if (!d || d.deleted) return;
+    const have = await window.DB.getStatement(id);
+    if (have) return;
+    await window.DB.addStatement({
+      id, name: d.name, title: d.title, at: d.createdAt || Date.now(), count: (d.items || []).length,
+      kind: 'sync', items: d.items || [], hasFile: false
+    });
+  }
+
+  window.Sync = { init, signIn, signOut, queue, pushOutbox, status: st, enabled: () => !!cfg() };
+})();

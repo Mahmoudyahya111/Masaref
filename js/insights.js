@@ -25,10 +25,15 @@
   }
 
   function build(expenses, cats, mk, budget) {
-    const cur = monthOf(expenses, mk);
+    const isIn = e => (e.dir || 'out') === 'in';
+    const curAll = monthOf(expenses, mk);
     const prevMk = window.DB.shiftMonth(mk, -1);
-    const prev = monthOf(expenses, prevMk);
+    const prevAll = monthOf(expenses, prevMk);
+    const cur = curAll.filter(e => !isIn(e));
+    const prev = prevAll.filter(e => !isIn(e));
+    const curIn = curAll.filter(isIn);
     const total = sum(cur), prevTotal = sum(prev);
+    const inTotal = sum(curIn), prevInTotal = sum(prevAll.filter(isIn));
     const [y, m] = mk.split('-').map(Number);
     const now = new Date();
     const isCurrent = (now.getFullYear() === y && now.getMonth() + 1 === m);
@@ -88,8 +93,22 @@
     } else if (total > 0) {
       lines.push({ icon: '🆕', text: t('needTwoMonths') });
     }
+    if (curIn.length) {
+      const net = inTotal - total;
+      const up = net >= 0;
+      const sign = up ? '+' : '-';
+      lines.push({
+        icon: up ? '🟢' : '🔻',
+        cls: up ? 'down' : 'up',
+        text: t('moneyIn') + ' ' + money(inTotal) + ' · ' + t('moneyOut') + ' ' + money(total) + ' · ' +
+          t('netLabel') + ' ' + sign + money(Math.abs(net)) +
+          (prevInTotal > 0 ? ' (' + t('vsLast') + ': ' + money(prevInTotal) + ' → ' + money(inTotal) + ')' : '') +
+          (up ? ' — ' + (window.I18N.getLang() === 'ar' ? 'الشهر طلع زيادة' : 'the month ended up') :
+                ' — ' + (window.I18N.getLang() === 'ar' ? 'الشهر طلع ناقص' : 'the month ended down')) + '.'
+      });
+    }
     if (cur.length) {
-      lines.push({ icon: '🗓️', text: t('avgDay') + ': ' + money(avg) + ' · ' + cur.length + ' ' + t('entriesCount') + '.' });
+      lines.push({ icon: '🗓️', text: t('avgDay') + ': ' + money(avg) + ' · ' + cur.length + ' ' + t('foundLines') + '.' });
     }
     if (biggest) {
       lines.push({
@@ -122,7 +141,7 @@
       });
     }
 
-    return { total, prevTotal, avg, count: cur.length, cats: catsNow, catsPrev, biggest, unusual, lines, pct, bestDay, bestVal };
+    return { total, prevTotal, inTotal, prevInTotal, hasIn: curIn.length > 0, avg, count: cur.length, cats: catsNow, catsPrev, biggest, unusual, lines, pct, bestDay, bestVal };
   }
 
   window.Insights = { build, byCategory, monthOf, sum, money, fmt };

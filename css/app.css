@@ -106,6 +106,12 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .recBox.has{border-style:solid;border-color:var(--accent);color:var(--accent)}
 .recPrev{width:64px;height:64px;border-radius:12px;object-fit:cover;border:1px solid var(--line)}
 
+/* segmented */
+.seg{display:flex;gap:4px;background:var(--line);border-radius:12px;padding:4px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;color:var(--muted);font-weight:600;font-size:14px;
+  padding:9px 6px;border-radius:9px;font-family:inherit;cursor:pointer}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+
 /* toast */
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));
   background:#101828;color:#fff;padding:11px 16px;border-radius:999px;font-size:14px;z-index:80;

@@ -36,6 +36,8 @@
     });
     window.addEventListener('appinstalled', () => { window.__install = null; });
 
+    if (window.Sync && window.Sync.enabled()) window.Sync.init().catch(() => {});
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }

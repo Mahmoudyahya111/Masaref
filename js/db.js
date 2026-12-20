@@ -1,6 +1,6 @@
 /* Masareef — storage layer (IndexedDB, on-device) */
 (function () {
-  const NAME = 'masareef', VER = 1;
+  const NAME = 'masareef', VER = 2;
   let _p = null;
 
   function open() {
@@ -16,6 +16,7 @@
         if (!db.objectStoreNames.contains('receipts')) db.createObjectStore('receipts', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'k' });
         if (!db.objectStoreNames.contains('statements')) db.createObjectStore('statements', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'id' });
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -34,6 +35,14 @@
       t.onabort = () => rej(t.error);
     }));
   }
+
+  const INCOME_CATS = [
+    { id: 'salary', en: 'Salary', ar: 'راتب', e: '💼', c: '#0f766e', kind: 'in' },
+    { id: 'freelance', en: 'Freelance', ar: 'شغل حر', e: '💻', c: '#2563eb', kind: 'in' },
+    { id: 'gift', en: 'Gift', ar: 'هدية', e: '🎁', c: '#db2777', kind: 'in' },
+    { id: 'refund', en: 'Refund', ar: 'استرداد', e: '↩️', c: '#0891b2', kind: 'in' },
+    { id: 'other_in', en: 'Other income', ar: 'دخل آخر', e: '➕', c: '#64748b', kind: 'in' }
+  ];
 
   const DEFAULT_CATS = [
     { id: 'food', en: 'Food & drink', ar: 'أكل وشرب', e: '🍽️', c: '#ef4444' },
@@ -65,24 +74,49 @@
   async function addExpense(x) {
     const row = Object.assign({
       id: uid(), amount: 0, cat: 'other', note: '', date: todayStr(),
-      ts: Date.now(), source: 'manual', receiptId: null
+      ts: Date.now(), source: 'manual', receiptId: null, dir: 'out'
     }, x);
     row.amount = Math.round(Number(row.amount) * 100) / 100;
+    row.updatedAt = Date.now();
     await run('expenses', 'readwrite', s => s.put(row));
+    syncEntry(row);
     return row;
   }
   async function putExpense(row) {
     row.amount = Math.round(Number(row.amount) * 100) / 100;
+    row.updatedAt = Date.now();
     await run('expenses', 'readwrite', s => s.put(row));
+    syncEntry(row);
     return row;
+  }
+  function syncEntry(row) {
+    if (!window.Sync || !window.Sync.enabled || !window.Sync.enabled()) return;
+    window.Sync.queue('entry', row.id, 'put', {
+      amount: row.amount, categoryId: row.cat, note: row.note || '', spentOn: row.date,
+      dir: row.dir || 'out',
+      source: row.source || 'manual', receiptId: row.receiptId || null,
+      updatedAt: row.updatedAt || Date.now(), deleted: false
+    }).catch(() => {});
   }
   const allExpenses = () => run('expenses', 'readonly', s => s.getAll()).then(r => r || []);
   const delExpense = async id => {
+    const row = await run('expenses', 'readonly', s => s.get(id));
     await run('expenses', 'readwrite', s => s.delete(id));
     await run('receipts', 'readwrite', s => s.delete(id));
+    if (window.Sync && window.Sync.enabled && window.Sync.enabled() && row) {
+      window.Sync.queue('entry', id, 'put', {
+        amount: row.amount, categoryId: row.cat, note: row.note || '', spentOn: row.date,
+        dir: row.dir || 'out',
+        source: row.source || 'manual', updatedAt: Date.now(), deleted: true
+      }).catch(() => {});
+    }
   };
 
   const putReceipt = (id, blob) => run('receipts', 'readwrite', s => s.put({ id, blob, at: Date.now() }));
+  const putOutbox = row => run('outbox', 'readwrite', s => s.put(row));
+  const allOutbox = () => run('outbox', 'readonly', s => s.getAll()).then(r => r || []);
+  const delOutbox = id => run('outbox', 'readwrite', s => s.delete(id));
+  const outboxCount = () => run('outbox', 'readonly', s => s.count());
   const getReceipt = id => run('receipts', 'readonly', s => s.get(id));
   const delReceipt = id => run('receipts', 'readwrite', s => s.delete(id));
 
@@ -92,7 +126,11 @@
 
   async function categories() {
     let c = await get('cats', null);
-    if (!Array.isArray(c) || !c.length) { c = DEFAULT_CATS.slice(); await set('cats', c); }
+    if (!Array.isArray(c) || !c.length) c = DEFAULT_CATS.slice();
+    let changed = false;
+    c = c.map(x => { if (!x.kind) { changed = true; return Object.assign({}, x, { kind: 'out' }); } return x; });
+    for (const inc of INCOME_CATS) if (!c.some(x => x.id === inc.id)) { c.push(inc); changed = true; }
+    if (changed) await set('cats', c);
     return c;
   }
   const catById = (cats, id) => cats.find(c => c.id === id) || { id: id || 'other', en: 'Other', ar: 'أخرى', e: '📦', c: '#64748b' };
@@ -151,6 +189,7 @@
   window.DB = {
     DEFAULT_CATS, categories, catById, addExpense, putExpense, allExpenses, delExpense,
     putReceipt, getReceipt, delReceipt, addStatement, allStatements, getStatement,
+    putOutbox, allOutbox, delOutbox, outboxCount,
     get, set, todayStr, monthKey, nowMonth, shiftMonth, exportAll, importAll, clearAll, blobToDataUrl
   };
 })();

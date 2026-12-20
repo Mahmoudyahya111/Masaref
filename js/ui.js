@@ -50,7 +50,12 @@
   function renderHome() {
     const mk = state.mk;
     const list = state.expenses.filter(e => (e.date || '').slice(0, 7) === mk);
-    const total = list.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const isIn = e => (e.dir || 'out') === 'in';
+    const outList = list.filter(e => !isIn(e));
+    const inList = list.filter(isIn);
+    const sumOf = a => a.reduce((x, e) => x + (Number(e.amount) || 0), 0);
+    const total = sumOf(outList), inTotal = sumOf(inList);
+    const hasIn = inList.length > 0;
     $('#monthLabel').textContent = monthLabel(mk);
     $('#monthTotal').textContent = money(total);
 
@@ -83,7 +88,16 @@
         '<div class="track"><div class="fill" style="width:' + pct + '%;background:' + (left < 0 ? 'var(--danger)' : 'var(--accent)') + '"></div></div></div>';
     }
 
-    const cats = window.Insights.byCategory(list, state.cats);
+    if (hasIn) {
+      const net = inTotal - total;
+      html += '<div class="card"><h3>' + t('monthSummary') + '</h3>' +
+        '<div class="stat"><span>' + t('moneyIn') + '</span><b class="down">' + money(inTotal) + '</b></div>' +
+        '<div class="stat"><span>' + t('moneyOut') + '</span><b class="up">' + money(total) + '</b></div>' +
+        '<div class="stat"><span>' + t('netLabel') + '</span><b class="' + (net >= 0 ? 'down' : 'up') + '">' +
+        (net >= 0 ? '+' : '-') + money(Math.abs(net)) + '</b></div></div>';
+    }
+
+    const cats = window.Insights.byCategory(outList, state.cats);
     html += '<div class="card"><h3>' + t('whereMoneyWent') + '</h3><div class="bars">';
     for (const c of cats.slice(0, 6)) {
       const pct = total ? Math.round((c.total / total) * 100) : 0;
@@ -105,16 +119,23 @@
     const days = [...byDay.keys()].sort().reverse();
     for (const d of days) {
       const items = byDay.get(d).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      const dayTotal = items.reduce((a, e) => a + (Number(e.amount) || 0), 0);
-      html += '<div class="dayHead"><span>' + dayLabel(d) + '</span><span>' + money(dayTotal) + '</span></div>';
+      const dayOut = items.filter(e => !isIn(e)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      const dayIn = items.filter(isIn).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      const dayTxt = dayOut > 0 ? money(dayOut) : (dayIn > 0 ? '+' + money(dayIn) : '');
+      html += '<div class="dayHead"><span>' + dayLabel(d) + '</span><span' +
+        (dayOut > 0 ? '' : ' class="down"') + '>' + dayTxt + '</span></div>';
       for (const e of items) {
         const c = catOf(e.cat);
+        const subParts = [];
+        if (e.note) subParts.push(catName(c));
+        if (isIn(e)) subParts.push(t('received'));
+        if (e.source === 'statement') subParts.push(t('sourceStatement'));
         html += '<div class="row" data-edit="' + e.id + '">' +
           '<div class="ic" style="background:' + c.c + '22">' + c.e + '</div>' +
           '<div class="rowMain"><div class="rowTitle">' + esc(e.note || catName(c)) + '</div>' +
-          '<div class="rowSub">' + esc(catName(c)) + (e.source === 'statement' ? ' · ' + t('sourceStatement') : '') + '</div></div>' +
+          '<div class="rowSub">' + esc(subParts.join(' · ')) + '</div></div>' +
           (e.receiptId ? '<div class="thumb" data-thumb="' + e.receiptId + '" style="display:grid;place-items:center;background:var(--accent-soft)">📎</div>' : '') +
-          '<div class="rowAmt">' + money(e.amount) + '</div></div>';
+          '<div class="rowAmt' + (isIn(e) ? ' down' : '') + '">' + (isIn(e) ? '+' : '') + money(e.amount) + '</div></div>';
       }
     }
     html += '<div style="height:76px"></div>';
@@ -142,6 +163,12 @@
   let pendingReceipt = null;
   let editing = null;
 
+  const catKind = c => c.kind || 'out';
+  function chipsHtml(dir, selected) {
+    return state.cats.filter(c => catKind(c) === dir).map(c =>
+      '<button class="chip' + (c.id === selected ? ' on' : '') + '" data-cat="' + c.id + '">' + c.e + ' ' + esc(catName(c)) + '</button>').join('');
+  }
+
   function closeSheet() {
     const s = $('#sheet');
     s.classList.add('hidden');
@@ -156,16 +183,19 @@
     const s = $('#sheet');
     const amount = exp ? exp.amount : '';
     const date = exp ? exp.date : window.DB.todayStr();
-    const cat = exp ? exp.cat : 'food';
+    const dir0 = exp ? (exp.dir || 'out') : 'out';
+    const cat = exp ? exp.cat : (dir0 === 'in' ? 'salary' : 'food');
 
     s.innerHTML = '<div class="sheetInner"><div class="grab"></div>' +
-      '<div class="sheetTitle"><span>' + (exp ? t('editExpense') : t('addExpense')) + '</span>' +
+      '<div class="sheetTitle"><span id="sheetTitle">' + (exp ? t('editExpense') : t('addExpense')) + '</span>' +
       '<button class="linkbtn" data-close>✕</button></div>' +
+      '<div class="seg" id="seg">' +
+      '<button data-dir="out" class="' + (dir0 === 'out' ? 'on' : '') + '">' + t('spent') + '</button>' +
+      '<button data-dir="in" class="' + (dir0 === 'in' ? 'on' : '') + '">' + t('received') + '</button></div>' +
       '<input id="amt" class="amountInput" inputmode="decimal" placeholder="0" value="' + (amount || '') + '">' +
       '<div class="cur">' + state.currency + '</div>' +
       '<label class="f">' + t('category') + '</label>' +
-      '<div class="chips" id="chips">' + state.cats.map(c =>
-        '<button class="chip' + (c.id === cat ? ' on' : '') + '" data-cat="' + c.id + '">' + c.e + ' ' + esc(catName(c)) + '</button>').join('') + '</div>' +
+      '<div class="chips" id="chips">' + chipsHtml(dir0, cat) + '</div>' +
       '<label class="f">' + t('date') + '</label>' +
       '<input id="date" class="inp" type="date" value="' + date + '">' +
       '<label class="f">' + t('note') + '</label>' +
@@ -188,6 +218,19 @@
     s.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
       s.querySelectorAll('[data-cat]').forEach(x => x.classList.remove('on'));
       b.classList.add('on');
+    }));
+    s.querySelectorAll('#seg button').forEach(b => b.addEventListener('click', () => {
+      s.querySelectorAll('#seg button').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      const d = b.dataset.dir;
+      const st0 = $('#sheetTitle');
+      if (st0 && !exp) st0.textContent = d === 'in' ? t('addIncome') : t('addExpense');
+      const first = state.cats.filter(c => catKind(c) === d)[0];
+      $('#chips').innerHTML = chipsHtml(d, first ? first.id : null);
+      $('#chips').querySelectorAll('[data-cat]').forEach(cb => cb.addEventListener('click', () => {
+        $('#chips').querySelectorAll('[data-cat]').forEach(x => x.classList.remove('on'));
+        cb.classList.add('on');
+      }));
     }));
 
     const box = $('#recBox'), prev = $('#recPrev'), file = $('#recFile');
@@ -237,8 +280,10 @@
     const amt = parseFloat(String($('#amt').value || '').replace(/[^\d.]/g, ''));
     if (!amt || amt <= 0) { $('#amt').focus(); return; }
     const catEl = $('#chips .chip.on');
+    const seg = $('#seg .on');
     const row = {
       amount: amt,
+      dir: seg ? seg.dataset.dir : 'out',
       cat: catEl ? catEl.dataset.cat : 'other',
       note: ($('#note').value || '').trim(),
       date: $('#date').value || window.DB.todayStr()

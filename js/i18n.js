@@ -45,8 +45,14 @@
       budgetLeft: 'Budget left', budgetSpent: 'spent of',
       dayTotal: 'Day total', entriesCount: 'Entries',
       ofTotal: 'of total', change: 'change', other: 'Other',
+      addIncome: 'Add money received',
+      spent: 'Spent', received: 'Received', moneyIn: 'Money in', moneyOut: 'Money out', netLabel: 'Net',
+      monthSummary: 'This month',
       statement: 'Statement', moneyIn: 'Money in', moneyOut: 'Money out', net: 'Net',
       savePdf: 'Save as PDF', openOriginal: 'Open original file', back: 'Back',
+      sync: 'Cloud sync', syncSignedIn: 'Synced to your Google account', syncSignedOut: 'Not connected',
+      syncSignIn: 'Sign in with Google', syncSignOut: 'Sign out', syncPending: 'waiting to upload',
+      syncLocal: 'Everything is on this phone. Cloud sync is off.',
       install: 'Install', installTitle: 'Put Masareef on your home screen', installHint: 'Opens full screen like a normal app and works offline.'
     },
     ar: {
@@ -93,8 +99,14 @@
       budgetLeft: 'فاضل من الميزانية', budgetSpent: 'مصروف من',
       dayTotal: 'إجمالي اليوم', entriesCount: 'عمليات',
       ofTotal: 'من الإجمالي', change: 'تغيير', other: 'أخرى',
+      addIncome: 'إضافة دخل',
+      spent: 'صرفت', received: 'استلمت', moneyIn: 'داخل', moneyOut: 'خارج', netLabel: 'الصافي',
+      monthSummary: 'الشهر ده',
       statement: 'كشف حساب', moneyIn: 'داخل', moneyOut: 'خارج', net: 'الصافي',
       savePdf: 'حفظ PDF', openOriginal: 'افتح الملف الأصلي', back: 'رجوع',
+      sync: 'المزامنة', syncSignedIn: 'متزامن مع حساب جوجل', syncSignedOut: 'غير متصل',
+      syncSignIn: 'تسجيل الدخول بجوجل', syncSignOut: 'تسجيل الخروج', syncPending: 'في انتظار الرفع',
+      syncLocal: 'كل حاجة على الجهاز. المزامنة مقفولة.',
       install: 'تثبيت', installTitle: 'ثبّت مصاريف على الشاشة الرئيسية', installHint: 'بيفتح ملء الشاشة زي أي تطبيق وبيشتغل بدون نت.'
     }
   };

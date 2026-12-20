@@ -131,15 +131,20 @@
       '<div class="progress">' + t('found') + ' ' + items.length + ' ' + (items.length === 1 ? t('foundLines1') : t('foundLines')) + ' · ' + esc(name) + '</div>';
     items.forEach((it, i) => {
       const on = it.dir === 'out';
+      const kind = it.dir === 'in' ? 'in' : 'out';
+      const incomeIds = st.cats.filter(c => (c.kind || 'out') === 'in').map(c => c.id);
+      const selCat = kind === 'in'
+        ? (incomeIds.includes(it.cat) ? it.cat : (/salary|راتب|payroll/i.test(it.desc) ? 'salary' : 'other_in'))
+        : it.cat;
       html += '<div class="impRow">' +
         '<input type="checkbox" data-i="' + i + '"' + (on ? ' checked' : '') + '>' +
         '<div class="impMain"><div class="t">' + esc(it.desc) + '</div>' +
-        '<div class="d">' + it.date + (it.dir === 'in' ? ' · ↑' : '') + '</div>' +
+        '<div class="d">' + it.date + (kind === 'in' ? ' · ' + t('received') : '') + '</div>' +
         '<select class="inp" data-cat-sel="' + i + '" style="margin:6px 0 0;padding:7px;font-size:13px">' +
-        st.cats.map(c => '<option value="' + c.id + '"' + (c.id === it.cat ? ' selected' : '') + '>' +
+        st.cats.filter(c => (c.kind || 'out') === kind).map(c => '<option value="' + c.id + '"' + (c.id === selCat ? ' selected' : '') + '>' +
           c.e + ' ' + esc(window.UI.catName(c)) + '</option>').join('') + '</select>' +
         '</div>' +
-        '<div class="impAmt">' + window.UI.money(it.amount) + '</div></div>';
+        '<div class="impAmt' + (kind === 'in' ? ' down' : '') + '">' + (kind === 'in' ? '+' : '') + window.UI.money(it.amount) + '</div></div>';
     });
     html += '<button class="btn" id="impAdd" style="margin-top:12px">' + t('addSelected') + '</button></div>';
     $('#impReview').innerHTML = html;
@@ -153,7 +158,8 @@
         const it = imp.items[i];
         const sel = document.querySelector('[data-cat-sel="' + i + '"]');
         await window.DB.addExpense({
-          amount: it.amount, cat: sel ? sel.value : it.cat, note: it.desc,
+          amount: it.amount, dir: it.dir === 'in' ? 'in' : 'out',
+          cat: sel ? sel.value : it.cat, note: it.desc,
           date: it.date, source: 'statement', ts: Date.now() - (imp.items.length - i)
         });
         n++;
@@ -222,6 +228,17 @@
       '<input id="jsonFile" type="file" accept=".json" style="display:none">' +
       '<div class="progress" style="margin-top:10px">' + t('storageOk') + '</div></div>';
 
+    if (window.Sync && window.Sync.enabled()) {
+      const ss = window.Sync.status;
+      const line = ss.signedIn
+        ? (ss.uid ? t('syncSignedIn') : '') + (ss.status === 'pending' ? ' · ' + t('syncPending') : '')
+        : t('syncSignedOut');
+      html += '<div class="card"><h3>' + t('sync') + '</h3>' +
+        '<div class="stat"><span>' + line + '</span><b>' + (ss.signedIn ? '☁️' : '📴') + '</b></div>' +
+        '<button class="btn ' + (ss.signedIn ? 'ghost' : '') + ' sm" id="syncBtn" style="margin-top:10px">' +
+        (ss.signedIn ? t('syncSignOut') : t('syncSignIn')) + '</button></div>';
+    }
+
     if (window.__install) {
       html += '<div class="card"><button class="btn" id="installBtn2">📲 ' + t('install') + ' — ' + t('appName') + '</button></div>';
     }
@@ -266,6 +283,15 @@
       st.cats.push({ id, en: name, ar: name, e: '🏷️', c: '#' + Math.floor(Math.random() * 0x888888 + 0x444444).toString(16) });
       await window.DB.set('cats', st.cats);
       await window.UI.refresh();
+    });
+
+    const sb = $('#syncBtn');
+    if (sb) sb.addEventListener('click', async () => {
+      try {
+        if (window.Sync.status.signedIn) await window.Sync.signOut();
+        else await window.Sync.signIn();
+      } catch (e) { window.UI.toast(e.message || 'sync error'); }
+      renderSettings();
     });
 
     const ib2 = $('#installBtn2');
