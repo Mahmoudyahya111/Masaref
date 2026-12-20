@@ -20,18 +20,18 @@
 
   function accountsTotal() {
     const b = balances();
-    let sum = 0, unknown = 0;
+    let sum = 0;
     for (const a of activeAccounts()) {
       const v = b.get(a.id);
-      if (v && v.value != null) sum += v.value; else unknown++;
+      // every active account counts: opening (zero when unset) plus what the entries say
+      sum += v ? (Number(a.opening == null ? 0 : a.opening) + (Number(v.delta) || 0)) : 0;
     }
-    return { sum, unknown, archived: state.accounts.filter(a => a.archived).length };
+    return { sum, archived: state.accounts.filter(a => a.archived).length };
   }
   function accountsTotalInner() {
     const tt = accountsTotal();
     return '<div class="accTotal"><div class="accTotalLbl">' + t('totalAcross') + '</div>' +
       '<div class="accTotalVal">' + money(tt.sum) + '</div>' +
-      (tt.unknown ? '<div class="accNote">' + t('totalPartial') + '</div>' : '') +
       (tt.archived ? '<div class="accNote">' + t('archivedNotCounted') + '</div>' : '') + '</div>';
   }
   function accountsTotalCard() {
