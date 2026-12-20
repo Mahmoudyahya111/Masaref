@@ -182,6 +182,21 @@
       }
     }
 
+    const todayBar = () => {
+      if (!todayCounted) return '';
+      const pct = availableToday > 0 ? Math.min(100, Math.round((tSpentToday / availableToday) * 100)) : 100;
+      const over = tSpentToday > availableToday;
+      let note = '';
+      if (carry > 0.5) note = t('inclCarry') + ' ' + money(carry) + ' ' + t('carriedOver') + '.';
+      else if (carry < -0.5) note = money(-carry) + ' ' + t('lessCarry') + '.';
+      return '<div class="budBar">' +
+        '<div class="budBarTop"><span>' + money(tSpentToday) + ' ' + t('ofWord') + ' ' + money(availableToday) + ' ' + t('todayWord') + '</span>' +
+        '<span>' + (over ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftWord')) + '</span></div>' +
+        '<div class="track"><div class="fill" style="width:' + pct + '%;background:' + (over ? 'var(--danger)' : 'var(--accent)') + '"></div></div>' +
+        (note ? '<div class="accNote">' + note + '</div>' : '') +
+        '</div>';
+    };
+
     const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
     const nw = v => '<span class="nw">' + v + '</span>';
     const sumIn = (from, to) => outs.filter(e => e.date >= from && e.date <= to).reduce((a, e) => a + (Number(e.amount) || 0), 0);
@@ -189,6 +204,12 @@
     // today, clipped to the budget window
     const todayCounted = today >= sp.start && today <= sp.end;
     const tSpentToday = todayCounted ? sumIn(today, today) : 0;
+
+    // today's bar: the daily amount plus whatever earlier days left unspent, less any overspend
+    const daysBefore = todayCounted ? Math.max(0, ddiff(sp.start, today)) : 0;
+    const spentBefore = daysBefore > 0 ? sumIn(sp.start, dadd(today, -1)) : 0;
+    const carry = daysBefore * sp.daily - spentBefore;
+    const availableToday = Math.max(0, Math.min(sp.daily + carry, Math.max(0, total - spentBefore)));
 
     // this week = the current calendar week intersected with the budget window
     const d = new Date(today + 'T12:00:00');
@@ -211,10 +232,10 @@
       (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
       row(t('todayBudget'), !todayCounted
         ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'
-        : tSpentToday === 0
-          ? '<span class="budEmpty">' + t('nothingToday') + '</span>'
-          : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(sp.daily) + '</span> · ' +
-            nw(tSpentToday > sp.daily ? t('overToday') + ' ' + money(tSpentToday - sp.daily) : money(sp.daily - tSpentToday) + ' ' + t('leftToday'))) +
+        : (tSpentToday === 0
+            ? '<span class="budEmpty">' + t('nothingToday') + '</span>'
+            : nw(tSpentToday > availableToday ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftToday')))) +
+        todayBar() +
       row(t('thisWeek'), !weekInWindow
         ? '<span class="budEmpty">' + t('nothingCounted') + '</span>'
         : nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
