@@ -29,7 +29,8 @@
   }
   function dateRange(list) {
     const d = list.map(e => e.date).filter(Boolean).sort();
-    return d.length ? fmtDay(d[0]) + ' → ' + fmtDay(d[d.length - 1]) : '';
+    const sep = L() === 'ar' ? ' إلى ' : ' → ';
+    return d.length ? fmtDay(d[0]) + sep + fmtDay(d[d.length - 1]) : '';
   }
 
   function build(mk) {
@@ -57,7 +58,7 @@
     const countLabel = cur.length === 1
       ? (L() === 'ar' ? 'عملية واحدة' : '1 transaction')
       : cur.length + ' ' + t('foundLines');
-    const periodParts = [periodLabel, dateRange(cur) ? num(esc(dateRange(cur))) : '', cur.length ? countLabel : ''].filter(Boolean);
+    const periodParts = [periodLabel, dateRange(cur) ? esc(dateRange(cur)) : '', cur.length ? countLabel : ''].filter(Boolean);
     const head = '<div class="rep-head">' +
       '<div class="rep-brand">' + t('appName') + '</div>' +
       '<h1>' + esc(monthName(mk)) + '</h1>' +
@@ -159,7 +160,7 @@
     /* biggest + repeated */
     const biggest = curOut.slice().sort((a, b) => b.amount - a.amount).slice(0, 5).map(e => {
       const c = window.DB.catById(cats, e.cat);
-      return '<tr><td>' + num(esc(fmtDay(e.date))) + '</td><td>' + esc(e.note || catName(c)) + '</td><td>' + money(e.amount) + '</td></tr>';
+      return '<tr><td>' + esc(fmtDay(e.date)) + '</td><td>' + esc(e.note || catName(c)) + '</td><td>' + money(e.amount) + '</td></tr>';
     }).join('');
     const notes = new Map();
     for (const e of curOut) {
