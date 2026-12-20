@@ -40,7 +40,31 @@
     if (window.Sync && window.Sync.enabled()) window.Sync.init().catch(() => {});
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        // a new build took over: load it once, quietly
+        if (!hadController || reloaded) return;
+        reloaded = true;
+        location.reload();
+      });
+
+      navigator.serviceWorker.register('sw.js').then(reg => {
+        const check = () => reg.update().catch(() => {});
+        check();
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+        window.addEventListener('online', check);
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              nw.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+      }).catch(() => {});
     }
   }
 
