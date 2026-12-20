@@ -190,8 +190,6 @@
       if (carry > 0.5) note = t('inclCarry') + ' ' + money(carry) + ' ' + t('carriedOver') + '.';
       else if (carry < -0.5) note = money(-carry) + ' ' + t('lessCarry') + '.';
       return '<div class="budBar">' +
-        '<div class="budBarTop"><span>' + money(tSpentToday) + ' ' + t('ofWord') + ' ' + money(availableToday) + ' ' + t('todayWord') + '</span>' +
-        '<span>' + (over ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftWord')) + '</span></div>' +
         '<div class="track"><div class="fill" style="width:' + pct + '%;background:' + (over ? 'var(--danger)' : 'var(--accent)') + '"></div></div>' +
         (note ? '<div class="accNote">' + note + '</div>' : '') +
         '</div>';
@@ -234,7 +232,8 @@
         ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'
         : (tSpentToday === 0
             ? '<span class="budEmpty">' + t('nothingToday') + '</span>'
-            : nw(tSpentToday > availableToday ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftToday')))) +
+            : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(availableToday) + '</span> · ' +
+              nw(tSpentToday > availableToday ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftWord')))) +
         todayBar() +
       row(t('thisWeek'), !weekInWindow
         ? '<span class="budEmpty">' + t('nothingCounted') + '</span>'
