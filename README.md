@@ -1,0 +1,45 @@
+# Masareef — مصاريف
+
+A personal expense tracker that lives on your phone. Installable app, works offline, no account, no server, no ads.
+
+## What it does
+
+- **Log a spend in one tap** — amount, category, date, optional note.
+- **Receipt photos** — take a picture with the camera; it is compressed and stored with that expense and survives reloads.
+- **Month view** — total, budget bar, where the money went by category, day-by-day list. Swipe the arrows for other months.
+- **Insights** — top category and its share, this month vs last month with the % change, average per day, biggest single expense, unusually large expenses for their category, most expensive weekday, no-spend days.
+- **Statement import** — bank PDF, wallet or InstaPay screenshot (OCR), CSV, or pasted text. It reads date / description / amount per line, guesses the category, and shows a review list with checkboxes. Nothing is saved until you tap *Add selected*. Each import is recorded in the statement log.
+- **Arabic + English** (RTL supported), EGP by default, dark mode follows the phone.
+- **Backup** — export everything (receipts included) as JSON, restore it on another phone, or export CSV for a spreadsheet.
+
+## Where the data lives
+
+In the browser's IndexedDB on the device, and the app asks the browser for persistent storage so Android does not evict it. Nothing is uploaded anywhere. If the browser data is cleared, the data is gone — that is what the JSON backup is for.
+
+## Running it locally
+
+Any static server works:
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+Statement import loads PDF.js and Tesseract.js from a CDN on demand, so that step needs a connection the first time. Everything else works offline.
+
+## Files
+
+```
+index.html            shell + bottom navigation
+css/app.css           styles (light/dark, RTL-aware)
+js/db.js              IndexedDB: expenses, receipts, settings, statement log, backup
+js/parse.js           statement text -> transactions (dates, amounts, debit/credit, category guess)
+js/importer.js        PDF text extraction (pdf.js), image OCR (tesseract.js), CSV
+js/insights.js        month maths and the insight lines
+js/ui.js              home, add/edit sheet, receipt viewer
+js/pages.js           insights, import, settings pages
+js/i18n.js            English / Arabic strings
+js/main.js            boot, navigation, install prompt
+sw.js                 offline cache
+manifest.webmanifest  installable app metadata
+```
