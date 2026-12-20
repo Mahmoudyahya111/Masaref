@@ -16,21 +16,26 @@
   const activeAccounts = () => state.accounts.filter(a => !a.archived);
 
   function balances(expenses) {
-    const m = new Map();
-    for (const a of state.accounts) m.set(a.id, 0);
+    const m = new Map(), n = new Map();
+    for (const a of state.accounts) { m.set(a.id, 0); n.set(a.id, 0); }
     for (const e of expenses || state.expenses) {
       const amt = Number(e.amount) || 0;
       if (isMove(e)) {
-        if (m.has(e.account)) m.set(e.account, m.get(e.account) - amt);
-        if (m.has(e.toAccount)) m.set(e.toAccount, m.get(e.toAccount) + amt);
+        if (m.has(e.account)) { m.set(e.account, m.get(e.account) - amt); n.set(e.account, n.get(e.account) + 1); }
+        if (m.has(e.toAccount)) { m.set(e.toAccount, m.get(e.toAccount) + amt); n.set(e.toAccount, n.get(e.toAccount) + 1); }
       } else if (m.has(e.account)) {
         m.set(e.account, m.get(e.account) + (isIn(e) ? amt : -amt));
+        n.set(e.account, n.get(e.account) + 1);
       }
     }
     const out = new Map();
     for (const a of state.accounts) {
       const delta = m.get(a.id) || 0;
-      out.set(a.id, a.opening == null ? null : Number(a.opening) + delta);
+      out.set(a.id, {
+        delta,
+        count: n.get(a.id) || 0,
+        value: a.opening == null ? null : Number(a.opening) + delta
+      });
     }
     return out;
   }
@@ -134,16 +139,23 @@
       let rows = '';
       for (const a of accs) {
         const b = bal.get(a.id);
-        if (b == null) allKnown = false; else sumAll += b;
-        rows += '<div class="stat"><span>' + esc(accLabel(a)) + '</span>' +
-          (b == null
-            ? '<b><button class="linkbtn" data-setbal="' + a.id + '" style="font-size:13px">' + t('setBalance') + '</button></b>'
-            : '<b>' + money(b) + '</b>') + '</div>';
+        if (b.value == null) allKnown = false; else sumAll += b.value;
+        let right;
+        if (b.value != null) {
+          right = '<b>' + money(b.value) + '</b>';
+        } else if (b.count > 0) {
+          // real entries but no opening balance: show what the entries say, never a fake zero
+          right = '<b>' + money(b.delta) + ' <button class="linkbtn" data-setbal="' + a.id +
+            '" style="font-size:11.5px">' + t('fromEntries') + '</button></b>';
+        } else {
+          right = '<b><button class="linkbtn" data-setbal="' + a.id + '" style="font-size:13px">' + t('setBalance') + '</button></b>';
+        }
+        rows += '<div class="stat"><span>' + esc(accLabel(a)) + '</span>' + right + '</div>';
       }
       const un = state.expenses.filter(e => !e.account && !isMove(e)).length +
         state.expenses.filter(e => isMove(e) && (!e.account || !e.toAccount)).length;
       if (un) rows += '<div class="stat"><span>' + t('unassigned') + ' · ' + un + '</span>' +
-        '<b><button class="linkbtn" data-assign="1" style="font-size:13px">' + t('assign') + '</button></b></div>';
+        '<b><button class="linkbtn" data-assign="1" style="font-size:13px">' + t('assignAll') + ' ' + un + ' ›</button></b></div>';
       if (allKnown) rows += '<div class="stat"><span><b>' + t('totalBalance') + '</b></span><b>' + money(sumAll) + '</b></div>';
       html += '<div class="card"><h3>' + t('accounts') + '</h3>' + rows + '</div>';
     }
