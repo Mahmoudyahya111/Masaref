@@ -82,11 +82,12 @@
     syncEntry(row);
     return row;
   }
-  async function putExpense(row) {
+  async function putExpense(row, opts) {
+    const silent = opts && opts.silent;   // applied from the cloud: do not queue it back
     row.amount = Math.round(Number(row.amount) * 100) / 100;
-    row.updatedAt = Date.now();
+    if (!silent) row.updatedAt = Date.now();
     await run('expenses', 'readwrite', s => s.put(row));
-    syncEntry(row);
+    if (!silent) syncEntry(row);
     return row;
   }
   function syncEntry(row) {
@@ -99,11 +100,12 @@
     }).catch(() => {});
   }
   const allExpenses = () => run('expenses', 'readonly', s => s.getAll()).then(r => r || []);
-  const delExpense = async id => {
+  const delExpense = async (id, opts) => {
+    const silent = opts && opts.silent;
     const row = await run('expenses', 'readonly', s => s.get(id));
     await run('expenses', 'readwrite', s => s.delete(id));
     await run('receipts', 'readwrite', s => s.delete(id));
-    if (window.Sync && window.Sync.enabled && window.Sync.enabled() && row) {
+    if (!silent && window.Sync && window.Sync.enabled && window.Sync.enabled() && row) {
       window.Sync.queue('entry', id, 'put', {
         amount: row.amount, categoryId: row.cat, note: row.note || '', spentOn: row.date,
         dir: row.dir || 'out',

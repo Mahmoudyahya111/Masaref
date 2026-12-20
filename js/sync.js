@@ -122,12 +122,12 @@
 
   async function applyEntry(id, d) {
     const local = (await window.DB.allExpenses()).find(e => e.id === id);
-    if (d.deleted) { if (local) await window.DB.delExpense(id); return; }
+    if (d.deleted) { if (local) await window.DB.delExpense(id, { silent: true }); return; }
     if (local && (local.updatedAt || 0) > (d.updatedAt || 0)) return;   // local wins
     await window.DB.putExpense(Object.assign({}, local || {}, {
       id, amount: d.amount, cat: d.categoryId, note: d.note || '', date: d.spentOn,
       source: d.source || 'manual', receiptId: d.receiptId || null, dir: d.dir || 'out', updatedAt: d.updatedAt || 0
-    }));
+    }), { silent: true });
     if (window.UI && window.UI.refresh) window.UI.refresh();
   }
 
