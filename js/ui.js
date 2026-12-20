@@ -279,10 +279,12 @@
     stack.push(entry);
     try { history.pushState({ depth: stack.length }, ''); } catch (e) {}
   }
+  let backPending = false;
   function navBack() {
     // only walk history when the entry on top is exactly the one we pushed; never leave the app by accident
+    if (backPending) return;            // one back at a time: a double tap must not walk past the app
     const top = history.state && history.state.depth;
-    if (stack.length && top === stack.length) { history.back(); return; }
+    if (stack.length && top === stack.length) { backPending = true; history.back(); return; }
     stack.length = 0;
   }
   function setTab(name) {
@@ -323,11 +325,13 @@
   }
   // closing by X, backdrop or after saving gives the history entry back
   function closeSheet() {
+    if (document.body.style.overflow !== 'hidden') return;   // already closed: a second call must not walk history again
     hideModals();
     navBack();
   }
 
   window.addEventListener('popstate', () => {
+    backPending = false;
     const e = stack.pop();
     if (!e) return;                       // nothing of ours left: the app may leave
     if (e.type === 'modal') { hideModals(); return; }
@@ -386,7 +390,10 @@
     setTimeout(() => { const a = $('#amt'); if (a) a.focus(); }, 120);
 
     s.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheet));
-    s.addEventListener('click', ev => { if (ev.target === s) closeSheet(); });
+    if (!s.dataset.backdropBound) {
+      s.dataset.backdropBound = '1';
+      s.addEventListener('click', ev => { if (ev.target === s) closeSheet(); });
+    }
 
     const wireChips = (sel, onPick) => {
       s.querySelectorAll(sel + ' [data-cat]').forEach(b => b.addEventListener('click', () => {

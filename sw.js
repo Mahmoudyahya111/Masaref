@@ -1,5 +1,5 @@
 /* Masareef — offline shell */
-const CACHE = 'masareef-v15';
+const CACHE = 'masareef-v16';
 const FILES = [
   './', 'index.html', 'css/app.css',
   'js/i18n.js', 'js/db.js', 'js/parse.js', 'js/insights.js',
