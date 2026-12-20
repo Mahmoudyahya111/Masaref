@@ -54,3 +54,17 @@ The app is local-first: every write lands in the phone's database first and neve
 - a paused or unreachable project pauses syncing only; logging, statements and insights keep working
 
 Schema: `docs/supabase.sql`. Run it in the app's own project, never in the store projects.
+
+## Sync notes for plain Postgres (Neon)
+
+`docs/neon.sql` is the Postgres version of the schema: `app_user`, `category`, `entry`, `receipt`, `statement_import`, every row owned by one user, RLS on all four data tables keyed on `app.user_id`.
+
+Rules the app follows either way:
+
+1. A spend is written to the phone first. The screen updates from local data, never from the network.
+2. An outbox row goes into IndexedDB in the same transaction. Sync is a background loop: push the outbox, then pull anything with a newer `updated_at`.
+3. Deletes are soft (`deleted = true`) so a delete on one phone cannot come back from another.
+4. Any failure - database asleep, no network, bad credentials - only leaves the outbox longer. It never blocks logging and never drops an entry.
+5. Receipts and statement files travel as bytes, compressed before upload.
+
+Security: a browser cannot open a Postgres socket. Neon's HTTPS driver can, but a connection string inside a public page is readable by anyone who opens the page. So either the connection lives on a small proxy, or the app encrypts each row with a key derived from a passphrase he types once per device. That decision is his; the app is fully usable without sync in the meantime.
