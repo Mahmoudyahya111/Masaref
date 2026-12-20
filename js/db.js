@@ -1,6 +1,6 @@
 /* Masareef — storage layer (IndexedDB, on-device) */
 (function () {
-  const NAME = 'masareef', VER = 2;
+  const NAME = 'masareef', VER = 3;
   let _p = null;
 
   function open() {
@@ -17,6 +17,7 @@
         if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'k' });
         if (!db.objectStoreNames.contains('statements')) db.createObjectStore('statements', { keyPath: 'id' });
         if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('accounts')) db.createObjectStore('accounts', { keyPath: 'id' });
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -126,6 +127,26 @@
   const getStatement = id => run('statements', 'readonly', s => s.get(id));
   const allStatements = () => run('statements', 'readonly', s => s.getAll()).then(r => (r || []).sort((a, b) => b.at - a.at));
 
+  const SEED_ACCOUNTS = [
+    { id: 'bank', name: 'Bank', type: 'bank', opening: null, currency: 'EGP', archived: false, order: 1 },
+    { id: 'cash', name: 'Cash', type: 'cash', opening: null, currency: 'EGP', archived: false, order: 2 },
+    { id: 'wallet', name: 'Wallet', type: 'wallet', opening: null, currency: 'EGP', archived: false, order: 3 }
+  ];
+
+  async function accounts() {
+    let a = await run('accounts', 'readonly', s => s.getAll());
+    if (!a || !a.length) {
+      for (const x of SEED_ACCOUNTS) await run('accounts', 'readwrite', s => s.put(x));
+      a = SEED_ACCOUNTS.slice();
+    }
+    return a.sort((x, y) => (x.order || 0) - (y.order || 0));
+  }
+  const putAccount = a => {
+    if (window.Sync && window.Sync.enabled && window.Sync.enabled() && window.Sync.pushAccount) window.Sync.pushAccount(a).catch(() => {});
+    return run('accounts', 'readwrite', s => s.put(a));
+  };
+  const delAccount = id => run('accounts', 'readwrite', s => s.delete(id));
+
   async function categories() {
     let c = await get('cats', null);
     if (!Array.isArray(c) || !c.length) c = DEFAULT_CATS.slice();
@@ -191,7 +212,7 @@
   window.DB = {
     DEFAULT_CATS, categories, catById, addExpense, putExpense, allExpenses, delExpense,
     putReceipt, getReceipt, delReceipt, addStatement, allStatements, getStatement,
-    putOutbox, allOutbox, delOutbox, outboxCount,
+    putOutbox, allOutbox, delOutbox, outboxCount, accounts, putAccount, delAccount,
     get, set, todayStr, monthKey, nowMonth, shiftMonth, exportAll, importAll, clearAll, blobToDataUrl
   };
 })();

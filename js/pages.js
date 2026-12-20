@@ -9,7 +9,8 @@
   function renderInsights() {
     const st = window.UI.state;
     const budget = Number(st.budget || 0);
-    const r = window.Insights.build(st.expenses, st.cats, st.mk, budget);
+    if (!st.accFilter) st.accFilter = 'all';
+    const r = window.Insights.build(st.expenses, st.cats, st.mk, budget, st.accFilter);
     $('#monthLabel').textContent = window.UI.monthLabel(st.mk);
     $('#monthTotal').textContent = window.UI.money(r.total);
 
@@ -19,7 +20,12 @@
       return;
     }
 
-    let html = '<div class="card"><h3>' + t('monthVsLast') + '</h3>';
+    let html = '<div class="card"><h3>' + t('accounts') + '</h3><div class="chips" id="accFilter">' +
+      '<button class="chip' + (st.accFilter === 'all' ? ' on' : '') + '" data-af="all">' + t('allAccounts') + '</button>' +
+      window.UI.activeAccounts().map(a => '<button class="chip' + (st.accFilter === a.id ? ' on' : '') + '" data-af="' + a.id + '">' + esc(a.name) + '</button>').join('') +
+      '</div></div>';
+
+    html += '<div class="card"><h3>' + t('monthVsLast') + '</h3>';
     html += '<div class="stat"><span>' + t('total') + '</span><b>' + window.UI.money(r.total) + '</b></div>';
     html += '<div class="stat"><span>' + t('entriesCount') + '</span><b>' + r.count + '</b></div>';
     html += '<div class="stat"><span>' + t('avgDay') + '</span><b>' + window.UI.money(r.avg) + '</b></div>';
@@ -60,6 +66,10 @@
       html += '</div>';
     }
     $('#view').innerHTML = html;
+    $('#view').querySelectorAll('[data-af]').forEach(b => b.addEventListener('click', () => {
+      st.accFilter = b.dataset.af;
+      renderInsights();
+    }));
   }
 
   /* ---------------- import ---------------- */
@@ -71,7 +81,11 @@
     $('#monthTotal').textContent = window.UI.money(
       st.expenses.filter(e => (e.date || '').slice(0, 7) === st.mk).reduce((a, e) => a + (Number(e.amount) || 0), 0));
 
+    if (!st.impAccount) st.impAccount = window.UI.state.lastAccount || (window.UI.activeAccounts()[0] || {}).id;
     let html = '<div class="card"><h3>' + t('importTitle') + '</h3>' +
+      '<label class="f">' + t('account') + '</label><div class="chips" id="impAcc">' +
+      window.UI.activeAccounts().map(a => '<button class="chip' + (a.id === st.impAccount ? ' on' : '') + '" data-ia="' + a.id + '">' + esc(a.name) + '</button>').join('') +
+      '</div>' +
       '<div class="drop" id="drop"><b>📄 ' + t('pickFile') + '</b><small>' + t('importHint') + '</small></div>' +
       '<input id="impFile" type="file" accept=".pdf,.csv,.txt,image/*" style="display:none">' +
       '<div id="impProg" class="progress hidden"></div>' +
@@ -83,6 +97,12 @@
 
     html += '<div class="card"><h3>' + t('statementLog') + '</h3><div id="stmtLog" class="progress">…</div></div>';
     $('#view').innerHTML = html;
+
+    $('#view').querySelectorAll('[data-ia]').forEach(b => b.addEventListener('click', () => {
+      st.impAccount = b.dataset.ia;
+      $('#view').querySelectorAll('[data-ia]').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+    }));
 
     const file = $('#impFile');
     $('#drop').addEventListener('click', () => file.click());
@@ -159,6 +179,7 @@
         const sel = document.querySelector('[data-cat-sel="' + i + '"]');
         await window.DB.addExpense({
           amount: it.amount, dir: it.dir === 'in' ? 'in' : 'out',
+          account: window.UI.state.impAccount || null,
           cat: sel ? sel.value : it.cat, note: it.desc,
           date: it.date, source: 'statement', ts: Date.now() - (imp.items.length - i)
         });
@@ -167,6 +188,7 @@
       if (!n) return;
       const rec = {
         id: 'st' + Date.now(), name: imp.name, at: Date.now(), count: n, kind: imp.kind,
+        account: window.UI.state.impAccount || null,
         title: (function(){ const d = (imp.items.map(i=>i.date).sort()[0] || ''); if (!d) return imp.name; const dt = new Date(d + 'T12:00:00'); return dt.toLocaleDateString(L() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { month: 'long', year: 'numeric' }); })(),
         hasFile: !!imp.file,
         items: imp.items.map((it, i) => {
@@ -211,6 +233,15 @@
       '<label class="f">' + t('budget') + '</label>' +
       '<input id="budInp" class="inp" inputmode="decimal" value="' + (st.budget || 0) + '" placeholder="' + t('budgetHint') + '">' +
       '<button class="btn ghost sm" id="saveSet">' + t('save') + '</button></div>';
+
+    html += '<div class="card"><h3>' + t('accounts') + '</h3>';
+    for (const a of st.accounts) {
+      html += '<div class="stat"><span>' + esc(a.name) + ' <small style="color:var(--muted)">' + esc(a.type) + (a.archived ? ' · ' + t('archive') : '') + '</small></span>' +
+        '<span><button class="linkbtn" data-accopen="' + a.id + '">' + (a.opening == null ? t('setBalance') : window.UI.money(a.opening)) + '</button>' +
+        '<button class="linkbtn" data-acctoggle="' + a.id + '">' + (a.archived ? t('unarchive') : t('archive')) + '</button></span></div>';
+    }
+    html += '<div class="btnRow" style="margin-top:10px"><input id="newAcc" class="inp" style="margin:0" placeholder="' + t('newAccount') + '">' +
+      '<button class="btn sm" id="addAcc" style="max-width:120px">' + t('addAccount') + '</button></div></div>';
 
     html += '<div class="card"><h3>' + t('categories') + '</h3><div class="progress" style="text-align:start">' + t('editCats') + '</div>';
     for (const c of st.cats) {
@@ -275,6 +306,35 @@
       await window.DB.set('cats', st.cats);
       await window.UI.refresh();
     }));
+
+    document.querySelectorAll('[data-accopen]').forEach(b => b.addEventListener('click', async () => {
+      const a = st.accounts.find(x => x.id === b.dataset.accopen);
+      const v = prompt(t('opening') + ' — ' + a.name, a.opening == null ? '' : a.opening);
+      if (v === null) return;
+      const num = parseFloat(String(v).replace(/[^\d.-]/g, ''));
+      if (isNaN(num)) return;
+      a.opening = num;
+      await window.DB.putAccount(a);
+      await window.UI.refresh();
+      renderSettings();
+    }));
+    document.querySelectorAll('[data-acctoggle]').forEach(b => b.addEventListener('click', async () => {
+      const a = st.accounts.find(x => x.id === b.dataset.acctoggle);
+      a.archived = !a.archived;
+      await window.DB.putAccount(a);
+      await window.UI.refresh();
+      renderSettings();
+    }));
+    $('#addAcc').addEventListener('click', async () => {
+      const name = ($('#newAcc').value || '').trim();
+      if (!name) return;
+      await window.DB.putAccount({
+        id: 'a' + Date.now().toString(36), name, type: 'other', opening: null,
+        currency: 'EGP', archived: false, order: (st.accounts.length + 1)
+      });
+      await window.UI.refresh();
+      renderSettings();
+    });
 
     $('#addCat').addEventListener('click', async () => {
       const name = ($('#newCat').value || '').trim();

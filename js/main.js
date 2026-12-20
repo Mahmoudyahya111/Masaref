@@ -7,6 +7,7 @@
     window.I18N.setLang(lang);
     window.UI.state.mk = window.DB.nowMonth();
     await window.UI.load();
+    window.UI.state.lastAccount = await window.DB.get('lastAccount', null);
     window.UI.render();
 
     // ask the browser to keep this data (Android can evict storage under pressure)

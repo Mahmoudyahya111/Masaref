@@ -84,7 +84,7 @@
       const rows = await window.DB.allOutbox();
       st.pending = rows.length;
       for (const row of rows) {
-        const col = { entry: 'entries', receipt: 'receipts', statement: 'statements' }[row.kind];
+        const col = { entry: 'entries', receipt: 'receipts', statement: 'statements', account: 'accounts' }[row.kind];
         if (!col) { await window.DB.delOutbox(row.id); continue; }
         const ref = fb.mods.fsM.doc(fb.db, 'u', st.uid, col, row.docId);
         if (row.op === 'del') await fb.mods.fsM.deleteDoc(ref);
@@ -116,6 +116,7 @@
       }, err => { st.status = 'pending'; st.error = err.message; }));
     };
     watch('entries', (id, d) => applyEntry(id, d));
+    watch('accounts', (id, d) => applyAccount(id, d));
     watch('receipts', (id, d) => applyReceipt(id, d));
     watch('statements', (id, d) => applyStatement(id, d));
   }
@@ -126,8 +127,22 @@
     if (local && (local.updatedAt || 0) > (d.updatedAt || 0)) return;   // local wins
     await window.DB.putExpense(Object.assign({}, local || {}, {
       id, amount: d.amount, cat: d.categoryId, note: d.note || '', date: d.spentOn,
-      source: d.source || 'manual', receiptId: d.receiptId || null, dir: d.dir || 'out', updatedAt: d.updatedAt || 0
+      source: d.source || 'manual', receiptId: d.receiptId || null, dir: d.dir || 'out',
+      account: d.account || null, toAccount: d.toAccount || null, updatedAt: d.updatedAt || 0
     }), { silent: true });
+    if (window.UI && window.UI.refresh) window.UI.refresh();
+  }
+
+  async function applyAccount(id, d) {
+    if (!d || d.deleted) return;
+    const list = await window.DB.accounts();
+    const have = list.find(a => a.id === id);
+    const row = {
+      id, name: d.name, type: d.type || 'other', opening: (d.opening === null || d.opening === undefined) ? null : Number(d.opening),
+      currency: d.currency || 'EGP', archived: !!d.archived, order: d.order || 99
+    };
+    if (have && JSON.stringify(have) === JSON.stringify(row)) return;
+    await window.DB.putAccount(row);
     if (window.UI && window.UI.refresh) window.UI.refresh();
   }
 
@@ -149,5 +164,14 @@
     });
   }
 
-  window.Sync = { init, signIn, signOut, queue, pushOutbox, status: st, enabled: () => !!cfg() };
+  async function pushAccount(a) {
+    if (!cfg()) return;
+    await window.DB.putOutbox({
+      id: 'account:' + a.id, kind: 'account', docId: a.id, op: 'put', at: Date.now(),
+      payload: { name: a.name, type: a.type, opening: a.opening == null ? null : Number(a.opening), currency: a.currency || 'EGP', archived: !!a.archived, order: a.order || 99, updatedAt: Date.now() }
+    });
+    if (st.signedIn) setTimeout(pushOutbox, 400);
+  }
+
+  window.Sync = { init, signIn, signOut, queue, pushOutbox, pushAccount, status: st, enabled: () => !!cfg() };
 })();

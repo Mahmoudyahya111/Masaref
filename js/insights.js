@@ -24,13 +24,15 @@
       .sort((a, b) => b.total - a.total);
   }
 
-  function build(expenses, cats, mk, budget) {
+  function build(expenses, cats, mk, budget, accountId) {
+    if (accountId && accountId !== 'all') expenses = expenses.filter(e => e.account === accountId || e.toAccount === accountId);
     const isIn = e => (e.dir || 'out') === 'in';
+    const isMove = e => (e.dir || 'out') === 'move';
     const curAll = monthOf(expenses, mk);
     const prevMk = window.DB.shiftMonth(mk, -1);
     const prevAll = monthOf(expenses, prevMk);
-    const cur = curAll.filter(e => !isIn(e));
-    const prev = prevAll.filter(e => !isIn(e));
+    const cur = curAll.filter(e => !isIn(e) && !isMove(e));
+    const prev = prevAll.filter(e => !isIn(e) && !isMove(e));
     const curIn = curAll.filter(isIn);
     const total = sum(cur), prevTotal = sum(prev);
     const inTotal = sum(curIn), prevInTotal = sum(prevAll.filter(isIn));

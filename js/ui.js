@@ -3,13 +3,42 @@
   const t = k => window.I18N.t(k);
   const L = () => window.I18N.getLang();
   const $ = s => document.querySelector(s);
-  const state = { mk: null, tab: 'home', expenses: [], cats: [], currency: 'EGP' };
+  const state = { mk: null, tab: 'home', expenses: [], cats: [], accounts: [], currency: 'EGP' };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
   function money(n) { return state.currency + ' ' + window.Insights.fmt(n); }
   const catOf = id => window.DB.catById(state.cats, id);
+  const isMove = e => (e.dir || 'out') === 'move';
+  const isIn = e => (e.dir || 'out') === 'in';
+  const isOut = e => !isMove(e) && !isIn(e);
+  const activeAccounts = () => state.accounts.filter(a => !a.archived);
+
+  function balances(expenses) {
+    const m = new Map();
+    for (const a of state.accounts) m.set(a.id, 0);
+    for (const e of expenses || state.expenses) {
+      const amt = Number(e.amount) || 0;
+      if (isMove(e)) {
+        if (m.has(e.account)) m.set(e.account, m.get(e.account) - amt);
+        if (m.has(e.toAccount)) m.set(e.toAccount, m.get(e.toAccount) + amt);
+      } else if (m.has(e.account)) {
+        m.set(e.account, m.get(e.account) + (isIn(e) ? amt : -amt));
+      }
+    }
+    const out = new Map();
+    for (const a of state.accounts) {
+      const delta = m.get(a.id) || 0;
+      out.set(a.id, a.opening == null ? null : Number(a.opening) + delta);
+    }
+    return out;
+  }
+
+  function accountName(id) {
+    const a = state.accounts.find(x => x.id === id);
+    return a ? a.name : t('unassigned');
+  }
   const catName = c => (L() === 'ar' ? c.ar : c.en);
 
   function toast(msg) {
@@ -42,6 +71,7 @@
   async function load() {
     state.expenses = await window.DB.allExpenses();
     state.cats = await window.DB.categories();
+    state.accounts = await window.DB.accounts();
     state.currency = (await window.DB.get('currency', 'EGP')) || 'EGP';
     state.budget = Number(await window.DB.get('budget', 0)) || 0;
   }
@@ -50,9 +80,9 @@
   function renderHome() {
     const mk = state.mk;
     const list = state.expenses.filter(e => (e.date || '').slice(0, 7) === mk);
-    const isIn = e => (e.dir || 'out') === 'in';
-    const outList = list.filter(e => !isIn(e));
+    const outList = list.filter(isOut);
     const inList = list.filter(isIn);
+    const moveList = list.filter(isMove);
     const sumOf = a => a.reduce((x, e) => x + (Number(e.amount) || 0), 0);
     const total = sumOf(outList), inTotal = sumOf(inList);
     const hasIn = inList.length > 0;
@@ -88,6 +118,28 @@
         '<div class="track"><div class="fill" style="width:' + pct + '%;background:' + (left < 0 ? 'var(--danger)' : 'var(--accent)') + '"></div></div></div>';
     }
 
+    const bal = balances();
+    const accs = activeAccounts();
+    if (accs.length) {
+      let allKnown = true;
+      let sumAll = 0;
+      let rows = '';
+      for (const a of accs) {
+        const b = bal.get(a.id);
+        if (b == null) allKnown = false; else sumAll += b;
+        rows += '<div class="stat"><span>' + esc(a.name) + '</span>' +
+          (b == null
+            ? '<b><button class="linkbtn" data-setbal="' + a.id + '" style="font-size:13px">' + t('setBalance') + '</button></b>'
+            : '<b>' + money(b) + '</b>') + '</div>';
+      }
+      const un = state.expenses.filter(e => !e.account && !isMove(e)).length +
+        state.expenses.filter(e => isMove(e) && (!e.account || !e.toAccount)).length;
+      if (un) rows += '<div class="stat"><span>' + t('unassigned') + ' · ' + un + '</span>' +
+        '<b><button class="linkbtn" data-assign="1" style="font-size:13px">' + t('assign') + '</button></b></div>';
+      if (allKnown) rows += '<div class="stat"><span><b>' + t('totalBalance') + '</b></span><b>' + money(sumAll) + '</b></div>';
+      html += '<div class="card"><h3>' + t('accounts') + '</h3>' + rows + '</div>';
+    }
+
     if (hasIn) {
       const net = inTotal - total;
       html += '<div class="card"><h3>' + t('monthSummary') + '</h3>' +
@@ -119,13 +171,21 @@
     const days = [...byDay.keys()].sort().reverse();
     for (const d of days) {
       const items = byDay.get(d).sort((a, b) => (b.ts || 0) - (a.ts || 0));
-      const dayOut = items.filter(e => !isIn(e)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      const dayOut = items.filter(isOut).reduce((a, e) => a + (Number(e.amount) || 0), 0);
       const dayIn = items.filter(isIn).reduce((a, e) => a + (Number(e.amount) || 0), 0);
       const dayTxt = dayOut > 0 ? money(dayOut) : (dayIn > 0 ? '+' + money(dayIn) : '');
       html += '<div class="dayHead"><span>' + dayLabel(d) + '</span><span' +
         (dayOut > 0 ? '' : ' class="down"') + '>' + dayTxt + '</span></div>';
       for (const e of items) {
         const c = catOf(e.cat);
+        if (isMove(e)) {
+          html += '<div class="row" data-edit="' + e.id + '">' +
+            '<div class="ic" style="background:#e8eef6">⇄</div>' +
+            '<div class="rowMain"><div class="rowTitle">' + esc(accountName(e.account)) + ' → ' + esc(accountName(e.toAccount)) + '</div>' +
+            '<div class="rowSub">' + esc(e.note || t('transfer')) + '</div></div>' +
+            '<div class="rowAmt">' + money(e.amount) + '</div></div>';
+          continue;
+        }
         const subParts = [];
         if (e.note) subParts.push(catName(c));
         if (isIn(e)) subParts.push(t('received'));
@@ -142,6 +202,29 @@
     $('#view').innerHTML = html;
     $('#view').querySelectorAll('[data-edit]').forEach(r =>
       r.addEventListener('click', () => openSheet(state.expenses.find(x => x.id === r.dataset.edit))));
+    $('#view').querySelectorAll('[data-setbal]').forEach(b => b.addEventListener('click', async ev => {
+      ev.stopPropagation();
+      const a = state.accounts.find(x => x.id === b.dataset.setbal);
+      const v = prompt(t('opening') + ' — ' + a.name, a.opening == null ? '' : a.opening);
+      if (v === null) return;
+      const num = parseFloat(String(v).replace(/[^\d.-]/g, ''));
+      if (isNaN(num)) return;
+      a.opening = num;
+      await window.DB.putAccount(a);
+      await refresh();
+    }));
+    const asg = $('#view').querySelector('[data-assign]');
+    if (asg) asg.addEventListener('click', ev => { ev.stopPropagation(); pickAccount(t('assign'), async id => {
+      const rows = state.expenses.filter(e => !e.account || (isMove(e) && !e.toAccount));
+      for (const e of rows) {
+        const upd = Object.assign({}, e, { account: e.account || id });
+        if (isMove(e) && !e.toAccount) upd.toAccount = id === e.account ? (activeAccounts().find(a => a.id !== id) || {}).id : id;
+        await window.DB.putExpense(upd);
+      }
+      await refresh();
+      toast(rows.length + ' ' + t('movedEntries'));
+    }); });
+
     const ih = $('#installHide');
     if (ih) ih.addEventListener('click', () => { localStorage.setItem('m_install_hide', '1'); refresh(); });
     const ib = $('#installBtn');
@@ -183,27 +266,40 @@
     const s = $('#sheet');
     const amount = exp ? exp.amount : '';
     const date = exp ? exp.date : window.DB.todayStr();
-    const dir0 = exp ? (exp.dir || 'out') : 'out';
+    let dir0 = exp ? (exp.dir || 'out') : 'out';
+    const accs = activeAccounts();
+    let acc = exp ? (exp.account || (accs[0] && accs[0].id)) : (window.UI.state.lastAccount || (accs[0] && accs[0].id));
+    let toAcc = exp && exp.toAccount ? exp.toAccount : (accs.find(a => a.id !== acc) || {}).id;
     const cat = exp ? exp.cat : (dir0 === 'in' ? 'salary' : 'food');
 
+    const accChips = (sel) => accs.map(a =>
+      '<button class="chip' + (a.id === sel ? ' on' : '') + '" data-acc="' + a.id + '">' + esc(a.name) + '</button>').join('');
+
     s.innerHTML = '<div class="sheetInner"><div class="grab"></div>' +
-      '<div class="sheetTitle"><span id="sheetTitle">' + (exp ? t('editExpense') : t('addExpense')) + '</span>' +
+      '<div class="sheetTitle"><span id="sheetTitle">' + (exp ? t('editExpense') : (dir0 === 'in' ? t('addIncome') : dir0 === 'move' ? t('transfer') : t('addExpense'))) + '</span>' +
       '<button class="linkbtn" data-close>✕</button></div>' +
       '<div class="seg" id="seg">' +
       '<button data-dir="out" class="' + (dir0 === 'out' ? 'on' : '') + '">' + t('spent') + '</button>' +
-      '<button data-dir="in" class="' + (dir0 === 'in' ? 'on' : '') + '">' + t('received') + '</button></div>' +
+      '<button data-dir="in" class="' + (dir0 === 'in' ? 'on' : '') + '">' + t('received') + '</button>' +
+      '<button data-dir="move" class="' + (dir0 === 'move' ? 'on' : '') + '">' + t('transfer') + '</button></div>' +
       '<input id="amt" class="amountInput" inputmode="decimal" placeholder="0" value="' + (amount || '') + '">' +
       '<div class="cur">' + state.currency + '</div>' +
-      '<label class="f">' + t('category') + '</label>' +
-      '<div class="chips" id="chips">' + chipsHtml(dir0, cat) + '</div>' +
+      '<div id="accBlock"><label class="f">' + (dir0 === 'move' ? t('from') : t('account')) + '</label>' +
+      '<div class="chips" id="accChips">' + accChips(acc) + '</div></div>' +
+      '<div id="toBlock" style="' + (dir0 === 'move' ? '' : 'display:none') + '"><label class="f">' + t('to') + '</label>' +
+      '<div class="chips" id="toChips">' + accChips(toAcc) + '</div></div>' +
+      '<div id="catBlock" style="' + (dir0 === 'move' ? 'display:none' : '') + '"><label class="f">' + t('category') + '</label>' +
+      '<div class="chips" id="chips">' + chipsHtml(dir0, cat) + '</div></div>' +
+      '<div id="moveHint" class="progress" style="' + (dir0 === 'move' ? '' : 'display:none') + '">' + t('transferHint') + '</div>' +
       '<label class="f">' + t('date') + '</label>' +
       '<input id="date" class="inp" type="date" value="' + date + '">' +
       '<label class="f">' + t('note') + '</label>' +
       '<input id="note" class="inp" placeholder="' + t('note') + '" value="' + esc(exp ? exp.note : '') + '">' +
+      '<div id="recBlock" style="' + (dir0 === 'move' ? 'display:none' : '') + '">' +
       '<label class="f">' + t('receipt') + '</label>' +
       '<div class="recWrap"><div class="recBox" id="recBox">' + t('addPhoto') + '</div>' +
       '<img class="recPrev hidden" id="recPrev" alt=""></div>' +
-      '<input id="recFile" type="file" accept="image/*" capture="environment" style="display:none">' +
+      '<input id="recFile" type="file" accept="image/*" capture="environment" style="display:none"></div>' +
       '<button class="btn" id="saveBtn">' + t('save') + '</button>' +
       (exp ? '<div class="btnRow"><button class="btn ghost" data-close>' + t('cancel') + '</button>' +
         '<button class="btn danger" id="delBtn">' + t('delete') + '</button></div>' : '') +
@@ -215,37 +311,65 @@
     s.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheet));
     s.addEventListener('click', ev => { if (ev.target === s) closeSheet(); }, { once: true });
 
-    s.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
-      s.querySelectorAll('[data-cat]').forEach(x => x.classList.remove('on'));
-      b.classList.add('on');
+    const wireChips = (sel, onPick) => {
+      s.querySelectorAll(sel + ' [data-cat]').forEach(b => b.addEventListener('click', () => {
+        s.querySelectorAll(sel + ' [data-cat]').forEach(x => x.classList.remove('on'));
+        b.classList.add('on');
+        if (onPick) onPick(b.dataset.cat);
+      }));
+    };
+    wireChips('#chips');
+
+    s.querySelectorAll('#accChips [data-acc]').forEach(b => b.addEventListener('click', () => {
+      s.querySelectorAll('#accChips [data-acc]').forEach(x => x.classList.remove('on'));
+      b.classList.add('on'); acc = b.dataset.acc;
+      if (acc === toAcc) { const other = accs.find(a => a.id !== acc); if (other) toAcc = other.id; renderTo(); }
     }));
+    const renderTo = () => {
+      const box = $('#toChips');
+      if (!box) return;
+      box.innerHTML = accs.map(a => '<button class="chip' + (a.id === toAcc ? ' on' : '') + '" data-to="' + a.id + '">' + esc(a.name) + '</button>').join('');
+      box.querySelectorAll('[data-to]').forEach(b => b.addEventListener('click', () => {
+        box.querySelectorAll('[data-to]').forEach(x => x.classList.remove('on'));
+        b.classList.add('on'); toAcc = b.dataset.to;
+      }));
+    };
+    renderTo();
+
     s.querySelectorAll('#seg button').forEach(b => b.addEventListener('click', () => {
       s.querySelectorAll('#seg button').forEach(x => x.classList.remove('on'));
       b.classList.add('on');
       const d = b.dataset.dir;
+      dir0 = d;
       const st0 = $('#sheetTitle');
-      if (st0 && !exp) st0.textContent = d === 'in' ? t('addIncome') : t('addExpense');
-      const first = state.cats.filter(c => catKind(c) === d)[0];
-      $('#chips').innerHTML = chipsHtml(d, first ? first.id : null);
-      $('#chips').querySelectorAll('[data-cat]').forEach(cb => cb.addEventListener('click', () => {
-        $('#chips').querySelectorAll('[data-cat]').forEach(x => x.classList.remove('on'));
-        cb.classList.add('on');
-      }));
+      if (st0 && !exp) st0.textContent = d === 'in' ? t('addIncome') : d === 'move' ? t('transfer') : t('addExpense');
+      $('#catBlock').style.display = d === 'move' ? 'none' : '';
+      $('#toBlock').style.display = d === 'move' ? '' : 'none';
+      $('#moveHint').style.display = d === 'move' ? '' : 'none';
+      $('#recBlock').style.display = d === 'move' ? 'none' : '';
+      $('#accBlock').querySelector('label').textContent = d === 'move' ? t('from') : t('account');
+      if (d !== 'move') {
+        const first = state.cats.filter(c => catKind(c) === d)[0];
+        $('#chips').innerHTML = chipsHtml(d, first ? first.id : null);
+        wireChips('#chips');
+      }
     }));
 
     const box = $('#recBox'), prev = $('#recPrev'), file = $('#recFile');
-    box.addEventListener('click', () => file.click());
-    file.addEventListener('change', async () => {
-      const f = file.files && file.files[0];
-      if (!f) return;
-      try {
-        pendingReceipt = await compress(f);
-        prev.src = URL.createObjectURL(pendingReceipt);
-        prev.classList.remove('hidden');
-        box.textContent = t('retake');
-        box.classList.add('has');
-      } catch (e) { toast(t('errFile')); }
-    });
+    if (box) {
+      box.addEventListener('click', () => file.click());
+      file.addEventListener('change', async () => {
+        const f = file.files && file.files[0];
+        if (!f) return;
+        try {
+          pendingReceipt = await compress(f);
+          prev.src = URL.createObjectURL(pendingReceipt);
+          prev.classList.remove('hidden');
+          box.textContent = t('retake');
+          box.classList.add('has');
+        } catch (e) { toast(t('errFile')); }
+      });
+    }
 
     if (exp && exp.receiptId) {
       window.DB.getReceipt(exp.receiptId).then(r => {
@@ -259,7 +383,7 @@
       });
     }
 
-    $('#saveBtn').addEventListener('click', save);
+    $('#saveBtn').addEventListener('click', () => save(dir0, acc, toAcc));
     if (exp) $('#delBtn').addEventListener('click', async () => {
       await window.DB.delExpense(exp.id);
       closeSheet(); await refresh(); toast(t('deleted'));
@@ -276,15 +400,16 @@
     return await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
   }
 
-  async function save() {
+  async function save(dir, account, toAccount) {
     const amt = parseFloat(String($('#amt').value || '').replace(/[^\d.]/g, ''));
     if (!amt || amt <= 0) { $('#amt').focus(); return; }
     const catEl = $('#chips .chip.on');
-    const seg = $('#seg .on');
     const row = {
       amount: amt,
-      dir: seg ? seg.dataset.dir : 'out',
-      cat: catEl ? catEl.dataset.cat : 'other',
+      dir: dir || 'out',
+      account: account || null,
+      toAccount: dir === 'move' ? (toAccount || null) : null,
+      cat: dir === 'move' ? 'transfer' : (catEl ? catEl.dataset.cat : 'other'),
       note: ($('#note').value || '').trim(),
       date: $('#date').value || window.DB.todayStr()
     };
@@ -298,10 +423,25 @@
       await window.DB.putReceipt(saved.id, pendingReceipt);
       await window.DB.putExpense(Object.assign({}, saved, { receiptId: saved.id }));
     }
+    if (row.account) { window.UI.state.lastAccount = row.account; window.DB.set('lastAccount', row.account).catch(() => {}); }
     closeSheet();
     state.mk = (saved.date || '').slice(0, 7);
     await refresh();
     toast(editing ? t('updated') : t('saved'));
+  }
+
+  function pickAccount(title, cb) {
+    const s = $('#sheet');
+    s.innerHTML = '<div class="sheetInner"><div class="grab"></div>' +
+      '<div class="sheetTitle"><span>' + esc(title) + '</span><button class="linkbtn" data-close>✕</button></div>' +
+      '<div class="chips" id="pickChips">' + activeAccounts().map(a =>
+        '<button class="chip" data-pick="' + a.id + '">' + esc(a.name) + '</button>').join('') + '</div></div>';
+    s.classList.remove('hidden');
+    s.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheet));
+    s.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+      closeSheet();
+      cb(b.dataset.pick);
+    }));
   }
 
   function viewReceipt(id) {
@@ -330,5 +470,5 @@
     else window.Pages.renderSettings();
   }
 
-  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet };
+  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, activeAccounts, accountName, isIn, isOut, isMove };
 })();
