@@ -10,7 +10,9 @@
 
   const sum = a => a.reduce((x, e) => x + (Number(e.amount) || 0), 0);
   const isIn = e => (e.dir || 'out') === 'in';
-  const isMove = e => (e.dir || 'out') === 'move';
+  /* A transfer between his own pots is not spending. Recognised by classification: the move flag
+     or the transfer category, so an imported or older transfer is excluded too. */
+  const isMove = e => (e.dir || 'out') === 'move' || (e.cat || '') === 'transfer';
   const isOut = e => !isIn(e) && !isMove(e);
 
   function monthName(mk) {
