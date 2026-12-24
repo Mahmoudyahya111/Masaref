@@ -13,7 +13,10 @@
     return (v < 0 ? '-' : '') + state.currency + ' ' + window.Insights.fmt(Math.abs(v));
   }
   const catOf = id => window.DB.catById(state.cats, id);
-  const isMove = e => (e.dir || 'out') === 'move';
+  /* A transfer between his own pots is not spending. It counts as one when it was saved as a move,
+     and also when an imported or older entry carries the transfer category without the move flag -
+     otherwise the daily budget quietly eats money that never left him. */
+  const isMove = e => (e.dir || 'out') === 'move' || (e.cat || '') === 'transfer';
   const isIn = e => (e.dir || 'out') === 'in';
   const isOut = e => !isMove(e) && !isIn(e);
   const activeAccounts = () => state.accounts.filter(a => !a.archived);
