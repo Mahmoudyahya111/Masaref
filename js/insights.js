@@ -27,7 +27,9 @@
   function build(expenses, cats, mk, budget, accountId) {
     if (accountId && accountId !== 'all') expenses = expenses.filter(e => e.account === accountId || e.toAccount === accountId);
     const isIn = e => (e.dir || 'out') === 'in';
-    const isMove = e => (e.dir || 'out') === 'move';
+    /* A transfer between his own pots is not spending. Recognised by classification: the move flag
+     or the transfer category, so an imported or older transfer is excluded too. */
+  const isMove = e => (e.dir || 'out') === 'move' || (e.cat || '') === 'transfer';
     const curAll = monthOf(expenses, mk);
     const prevMk = window.DB.shiftMonth(mk, -1);
     const prevAll = monthOf(expenses, prevMk);
