@@ -239,3 +239,8 @@ period). Commitments keep their own rule. Undo: revert this commit.
 ## v79 - fix: the day allowance is computed before the carry uses it (25 Dec 2026)
 v78 read the spread day-allowance before it was defined, so Home rendered empty for about two minutes. Moved the
 one-time spread above the carry. Nothing else changed. Undo: revert this commit.
+
+## v81 - fix: two missing commas broke the dictionary (25 Dec 2026)
+The strings added in v80 were missing a comma in each language, which is a syntax error for the whole i18n file, so
+the app was broken for about two minutes. Commas added; every build now runs node --check on the changed files first.
+Undo: revert this commit.
