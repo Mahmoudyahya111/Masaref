@@ -30,11 +30,7 @@
       income: Number(await window.DB.get('planIncome', 0)) || 0,
       cats: (await window.DB.get('planCats', {})) || {},
       fixed: (await window.DB.get('planFixed', [])) || [],
-      incomeCcy: await window.DB.get('planIncomeCcy', ''),
-      incomeAmount: Number(await window.DB.get('planIncomeAmount', 0)) || 0,
-      incomeRate: Number(await window.DB.get('planIncomeRate', 0)) || 0,
-      incomeRateSrc: await window.DB.get('planIncomeRateSrc', ''),
-      incomeRateAt: await window.DB.get('planIncomeRateAt', '')
+      incomeCcy: '', incomeAmount: 0, incomeRate: 0, incomeRateSrc: '', incomeRateAt: ''
     };
   }
   async function saveSettings(s) {
@@ -70,10 +66,11 @@
     const spent = sum(outs), incomeIn = sum(ins);
     const rate = elapsed > 0 ? spent / elapsed : 0;
     const projected = ended ? spent : spent + rate * daysLeft;
-    const confirmed = Number(plan.income || 0) > 0;         // the income he confirmed, already in EGP
-    const income = confirmed ? Number(plan.income) : incomeIn;
-    const incomeSrc = confirmed ? 'set' : (ins.length ? 'recorded' : 'none');
-    const recordedNotAdded = confirmed && ins.length ? incomeIn : 0;
+    /* what he records is the truth: a salary entry in the period is the income the projection uses.
+       The amount he can type in the planner is only the fallback for a period with no income entry. */
+    const income = ins.length ? incomeIn : (Number(plan.income) || 0);
+    const incomeSrc = ins.length ? 'recorded' : (Number(plan.income) > 0 ? 'set' : 'none');
+    const recordedNotAdded = 0;
     const budget = plan.monthly || 0;
     const savings = income > 0 ? income - projected : null;
     const savingsAtBudget = (income > 0 && budget > 0) ? income - budget : null;
@@ -226,7 +223,7 @@
   /* ---------- his salary, typed in the currency he is paid in ---------- */
   const FX_URL = 'https://open.er-api.com/v6/latest/USD';
   const FX_SRC = 'open.er-api.com';
-  let fx = { rate: 0, at: '', src: '', err: '', busy: false };
+  let fx = { rate: 0, at: '', src: '', err: '', busy: false, amt: 0, ccy: 'USD' };
 
   async function fetchRate() {
     fx.busy = true;
@@ -245,13 +242,9 @@
   }
 
   function incomeCard(r) {
-    const plan = window.UI.state.plan || {};
-    const amt = Number(plan.incomeAmount || 0);
-    const ccy = plan.incomeCcy || 'USD';
-    const storedRate = Number(plan.incomeRate || 0);
+    const amt = Number(fx.amt || 0);
+    const ccy = fx.ccy || 'USD';
     const draftRate = Number(fx.rate || 0);
-    const egp = Math.round(amt * (storedRate || 0) * 100) / 100;
-
     let html = '<div class="card"><h3>' + t('plIncomeTitle') + '</h3>' +
       '<div class="progress" style="text-align:start">' + t('plIncomeHint') + '</div>' +
       '<div class="planAdd"><input id="plIncAmt" class="inp" inputmode="decimal" value="' + (amt || '') + '" placeholder="' + t('plRespAmount') + '">' +
@@ -265,14 +258,21 @@
     else if (fx.rate) html += '<div class="accNote">' + t('plRateFrom') + ' ' + FX_SRC + (fx.at ? ' · ' + fx.at : '') + '</div>';
     if (!fx.busy) html += '<button class="linkbtn" id="plRateRetry" style="font-size:12.5px">' + t('plRateRetry') + '</button>';
 
-    html += '<div class="planConvert" id="plConvert">' + convertLine(amt, ccy, draftRate || storedRate) + '</div>' +
-      '<button class="btn sm" id="plIncConfirm" style="margin-top:10px">' + t('plIncomeConfirm') + '</button>';
+    html += '<div class="planConvert" id="plConvert">' + convertLine(amt, ccy, draftRate) + '</div>';
 
-    if (egp > 0) {
-      html += '<div class="planStored">' + t('plIncomeStored') + ': <b>' + fmtNum(amt) + ' ' + esc(ccy) + '</b> × ' +
-        fmtNum(storedRate) + ' = <b>' + money(egp) + '</b>' +
-        (plan.incomeRateSrc ? ' · ' + (plan.incomeRateSrc === 'typed' ? t('plRateYours') : plan.incomeRateSrc) : '') +
-        (plan.incomeRateAt ? ' · ' + plan.incomeRateAt : '') + '</div>';
+    /* the figure he recorded is the one the projection uses; this line only shows the difference */
+    if (r.incomeSrc === 'recorded') {
+      html += '<div class="planStored">' + t('plEntryIsTruth') + ' <b>' + money(r.income) + '</b>';
+      if (amt > 0 && ccy === 'USD' && draftRate > 0) {
+        const conv = Math.round(amt * draftRate * 100) / 100;
+        const diff = Math.round((conv - r.income) * 100) / 100;
+        html += '<br>' + t('plConvertDiff') + ' ' + money(conv) + (diff === 0 ? '' : ' (' + (diff > 0 ? '+' : '') + money(diff) + ')') + ' · ' + t('plEntryWins');
+      }
+      html += '</div>';
+    } else if (r.incomeSrc === 'set') {
+      html += '<div class="planStored">' + t('plNoIncomeEntry') + ' ' + money(r.income) + '</div>';
+    } else {
+      html += '<div class="planStored up">' + t('plIncomeNone') + '</div>';
     }
     html += '</div>';
     return html;
@@ -442,38 +442,13 @@
       window.UI.toast(t('saved'));
       await window.UI.refresh();
     });
-    const incBtn = $('#plIncConfirm');
-    if (incBtn) incBtn.addEventListener('click', async () => {
-      const a = parseFloat(String($('#plIncAmt').value || '0').replace(/[^\d.-]/g, '')) || 0;
-      const c = $('#plIncCcy').value || 'USD';
-      const typedRate = parseFloat(String($('#plIncRate').value || '0').replace(/[^\d.-]/g, '')) || 0;
-      if (a <= 0) { window.UI.toast(t('plRespNeedBoth')); return; }
-      if (c === 'USD' && typedRate <= 0) { window.UI.toast(t('plRateNeeded')); return; }
-      const rate = c === 'EGP' ? 1 : typedRate;
-      const src = c === 'EGP' ? 'typed' : (fx.rate && Math.abs(rate - fx.rate) < 0.0001 ? FX_SRC : 'typed');
-      const prevRate = Number(window.UI.state.plan.incomeRate || 0);
-      const prevEgp = Number(window.UI.state.plan.income || 0);
-      const egp = Math.round(a * rate * 100) / 100;
-      await window.DB.set('planIncomeAmount', a);
-      await window.DB.set('planIncomeCcy', c);
-      await window.DB.set('planIncomeRate', rate);
-      await window.DB.set('planIncomeRateSrc', src);
-      await window.DB.set('planIncomeRateAt', fx.rate && Math.abs(rate - fx.rate) < 0.0001 ? (fx.at || window.DB.todayStr()) : window.DB.todayStr());
-      await window.DB.set('planIncome', egp);
-      window.UI.state.plan = await settings();
-      window.UI.toast(t('plIncomeSaved') + ' ' + money(egp));
-      if (prevRate > 0 && Math.abs(prevRate - rate) > 0.0001) {
-        window.UI.toast(t('plRateChanged') + ' ' + fmtNum(prevRate) + ' → ' + fmtNum(rate) + ' · ' + money(prevEgp) + ' → ' + money(egp), { label: t('close'), run: () => {} });
-      }
-      await window.UI.refresh();
-    });
     const incRate = $('#plIncRate'), incAmt = $('#plIncAmt'), incCcy = $('#plIncCcy');
     const refreshConvert = () => {
       const box = $('#plConvert');
       if (!box) return;
-      const a = parseFloat(String(incAmt.value || '0').replace(/[^\d.-]/g, '')) || 0;
-      const rt = parseFloat(String(incRate.value || '0').replace(/[^\d.-]/g, '')) || 0;
-      box.innerHTML = convertLine(a, incCcy.value, rt);
+      fx.amt = parseFloat(String(incAmt.value || '0').replace(/[^\d.-]/g, '')) || 0;
+      fx.ccy = incCcy.value || 'USD';
+      box.innerHTML = convertLine(fx.amt, fx.ccy, parseFloat(String(incRate.value || '0').replace(/[^\d.-]/g, '')) || 0);
     };
     if (incRate && incAmt) { incRate.addEventListener('input', refreshConvert); incAmt.addEventListener('input', refreshConvert); incCcy.addEventListener('change', refreshConvert); }
     if (incRate && !incRate.value && !fx.rate && !fx.busy && !fx.err) {
@@ -481,7 +456,7 @@
     }
     const retry = $('#plRateRetry');
     if (retry) retry.addEventListener('click', async () => {
-      fx = { rate: 0, at: '', src: '', err: '', busy: false };
+      fx = { rate: 0, at: '', src: '', err: '', busy: false, amt: fx.amt, ccy: fx.ccy };
       await fetchRate();
       render();
     });
