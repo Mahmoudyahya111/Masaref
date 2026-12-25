@@ -244,9 +244,34 @@
     return Array.isArray(v) ? v.slice() : [v];
   }
 
+  function norm(s) {
+    return String(s || '')
+      .replace(/[\u064B-\u0652\u0670\u06D6-\u06ED]/g, '')   // Arabic diacritics
+      .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  /* his commitments are his own categories: an entry filed under "Gam3eya" is a gam3eya payment,
+     whatever its description says. This is the first test, before any guessing. */
+  function byCategory(item, r) {
+    const want = norm(item.name);
+    if (!want) return [];
+    const cats = window.UI.state.cats || [];
+    const ids = cats.filter(c => norm(c.en) === want || norm(c.ar) === want || norm(c.id) === want).map(c => c.id);
+    if (!ids.length) return [];
+    return r.outsAll.filter(e => ids.indexOf(e.cat) > -1);
+  }
+
   function paidState(item, r) {
     const mk = r.start.slice(0, 7);
     const amount = Number(item.amount) || 0;
+    const catHits = byCategory(item, r);
+    if (catHits.length) {
+      const sumCat = catHits.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      const lastCat = catHits.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+      return { state: sumCat + 0.5 >= amount ? 'paid' : 'partial', linked: catHits, paidSum: sumCat,
+        remaining: Math.max(0, Math.round((amount - sumCat) * 100) / 100), last: lastCat, excess: Math.max(0, Math.round((sumCat - amount) * 100) / 100), byCat: true };
+    }
     const linked = linkedIds(item, mk).map(id => r.outsAll.find(x => x.id === id)).filter(Boolean);
     const paidSum = linked.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const remaining = Math.max(0, Math.round((amount - paidSum) * 100) / 100);
@@ -290,7 +315,8 @@
     const st = paidState(item, r);
     let html = '';
     if (st.state === 'paid') {
-      html = '<div class="planPaid ok">' + t('plPaidOn') + ' ' + (st.last ? st.last.date : '') + ' · ' + money(st.paidSum) + '</div>';
+      html = '<div class="planPaid ok">' + t('plPaidOn') + ' ' + (st.last ? st.last.date : '') + ' · ' + money(st.paidSum) +
+        (st.excess > 0 ? ' · ' + money(st.excess) + ' ' + t('plMoreThanCommitment') : '') + '</div>';
     } else if (st.state === 'partial') {
       html = '<div class="planPaid amb">' + t('plPartPaid') + ' ' + money(st.paidSum) + ' ' + t('ofWord') + ' ' + money(item.amount) +
         ' · ' + money(st.remaining) + ' ' + t('plStillLeft') + (st.last ? ' · ' + t('plLastPaid') + ' ' + st.last.date : '') + '</div>';
