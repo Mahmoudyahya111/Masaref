@@ -427,7 +427,7 @@
   function guardText(r) {
     const parts = [];
     parts.push(t('plGuardSpent') + ' ' + money(r.varSpent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord'));
-    if (r.matchedCount) parts.push(t('plGuardOut') + ' ' + money(r.spent - r.varSpent));
+    if (r.matchedCount) parts.push(t('plGuardOut') + ' ' + money(Math.max(0, r.spent - r.varSpent - (r.rhythmSpent || 0))));
     if (r.biggest) {
       parts.push(t('plGuardBiggest') + ' ' + money(r.biggest.amount) + ' · ' + (r.biggest.note || '') + ' · ' + r.biggest.date);
     }

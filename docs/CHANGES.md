@@ -256,3 +256,8 @@ The "Add" form stays for a commitment he owes and has not recorded yet. Undo: re
 ## v84 - the spread line no longer says EGP twice (25 Dec 2026)
 The money formatter already prints the currency, so the sentence now reads "One-time payments EGP 300 spread over 39
 days = EGP 7.69 a day" instead of "EGP EGP 300". Undo: revert.
+
+## v85 - the saving card names only the commitments (25 Dec 2026)
+The guard line under the saving card counted every entry outside the rate, including one-time payments, so it said
+13,866 where the daily budget card said 13,566. It now counts the commitment-matched entries only, like the card.
+Undo: revert this commit.
