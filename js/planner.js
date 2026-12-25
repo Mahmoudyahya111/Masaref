@@ -125,6 +125,10 @@
     const fixed = Array.isArray(plan.fixed) ? plan.fixed : [];
     const fixedMonthly = fixed.filter(f => f && f.monthly).reduce((a, f) => a + (Number(f.amount) || 0), 0);
     const fixedThisMonth = fixed.filter(f => f && (f.monthly || f.mk === start.slice(0, 7))).reduce((a, f) => a + (Number(f.amount) || 0), 0);
+    /* the paid commitments are already inside the projection (their entries are in `spent`), so only the
+       remainder still to be paid may be taken off income - otherwise his payment is counted twice */
+    const paidFixed = outsAll.filter(e => matchedIds.has(e.id) && (e.date || '') <= upto).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const unpaidFixed = Math.max(0, Math.round((fixedThisMonth - paidFixed) * 100) / 100);
     /* the period before this one, of the same length - not last calendar month */
     const prevEnd = dadd(start, -1), prevStart = dadd(prevEnd, -(days - 1));
     const lastSpent = expenses.filter(e => isOut(e) && inRange(e, prevStart, prevEnd)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
@@ -135,7 +139,7 @@
       biggest, lumpShare, tooYoung, tooLumpy, canProject,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
-      savingNet: (income > 0 && canProject ? income - projected - fixedThisMonth : null), recordedNotAdded, incomeFrom
+      savingNet: (income > 0 && canProject ? income - projected - unpaidFixed : null), paidFixed, unpaidFixed, recordedNotAdded, incomeFrom
     };
   }
 
@@ -175,8 +179,7 @@
     }
     if (r.spent > 0) {
       if (r.savings !== null && r.enough) {
-        body += '<div class="planSave">💰 ' + t('plSaved') + ' <b>' + money(r.savingNet) + '</b> ' + t('plSavedPct') + ' ' + money(r.income) +
-          (r.fixedThisMonth > 0 ? ' · ' + t('plMinusFixed') + ' ' + money(r.fixedThisMonth) : '') + '</div>';
+        body += '<div class="planSave">💰 ' + t('plSaved') + ' <b>' + money(r.savingNet) + '</b> ' + t('plSavedPct') + ' ' + money(r.income) + '</div>';
       } else if (r.incomeSrc === 'none') {
         body += '<div class="accNote">' + t('plIncomeNone') + '</div>';
       } else if (!r.enough) {
@@ -211,7 +214,7 @@
       return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooLittleShort') + '</span>') +
         '<div class="accNote">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
     }
-    const save = r.isPast ? (r.income - r.spent - r.fixedThisMonth) : r.savingNet;
+    const save = r.isPast ? (r.income - r.spent - r.unpaidFixed) : r.savingNet;
     const sign = save >= 0 ? '' : '-';
     return row(t('plSaveNow'),
         '<b class="nw ' + (save >= 0 ? 'down' : 'up') + '">' + sign + money(Math.abs(save)) + '</b>' +
@@ -219,7 +222,8 @@
       '<div class="accNote">' + t('plRatePre') + ' ' + money(r.varSpent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' +
         t('plDaysWord') + ' = ' + money(r.rate) + ' ' + t('plPerDayIs') +
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
-        (r.fixedThisMonth > 0 ? ' · ' + t('plMinusFixed') + ' ' + money(r.fixedThisMonth) : '') +
+        (r.unpaidFixed > 0 && r.savings !== null ? ' · ' + t('plBeforeUnpaid') + ' ' + money(r.savings) : '') +
+        (r.unpaidFixed > 0 ? ' · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) : '') +
         (r.isPast ? ' · ' + t('plPastShort') : '') + '</div>' +
         (youngCaveat(r) ? '<div class="accNote">' + youngCaveat(r) + '</div>' : '');
   }
@@ -473,7 +477,7 @@
       html += '<div class="accNote">' + t('plLdNoLast') + '</div>';
     }
     if (r.savings !== null && r.enough && r.isNow) {
-      html += line(t('plLdPace'), money(r.savings - r.fixedThisMonth), '', (r.savings - r.fixedThisMonth) < 0 ? 'up' : 'down');
+      html += line(t('plLdPace'), money(r.savingNet), '', r.savingNet < 0 ? 'up' : 'down');
     } else if (r.isNow && !r.canProject && r.spent > 0) {
       html += '<div class="accNote">' + guardText(r) + '</div>';
     }
@@ -691,14 +695,13 @@
       html += '<div class="planThin">' + guardText(r) + '</div>';
     } else if (!r.enough) {
       html += '<div class="planThin">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
-    } else if (r.savings !== null) {
-      const pct = r.income > 0 ? Math.round((r.savings / r.income) * 100) : 0;
-      html += '<div class="planResult"><span>' + t('plSaved') + '</span><b class="' + (r.savings >= 0 ? 'down' : 'up') + '">' +
-        money(r.savings) + '</b><small>' + pct + '% ' + t('plOfIncome') + ' ' + money(r.income) + '</small></div>';
+    } else if (r.savingNet !== null) {
+      html += '<div class="planResult"><span>' + t('plSaved') + '</span><b class="' + (r.savingNet >= 0 ? 'down' : 'up') + '">' +
+        money(r.savingNet) + '</b><small>' + t('plSavedPct') + ' ' + money(r.income) + '</small></div>';
       if (youngCaveat(r)) html += '<div class="accNote">' + youngCaveat(r) + '</div>';
     }
-    if (r.fixedThisMonth > 0 && r.savings !== null) {
-      html += '<div class="planStep">' + t('plSaveNet') + ': <b>' + money(r.savingNet) + '</b> (' + t('plMinusFixed') + ' ' + money(r.fixedThisMonth) + ')</div>';
+    if (r.unpaidFixed > 0 && r.savings !== null) {
+      html += '<div class="planStep">' + t('plBeforeUnpaid') + ': <b>' + money(r.savings) + '</b> · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) + '</div>';
     }
     if (r.savingsAtBudget !== null) {
       html += '<div class="planStep">' + t('plAtBudget') + ' ' + money(r.budget) + ' ' + t('plBudgetWord') + ': ' +

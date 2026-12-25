@@ -281,3 +281,11 @@ With the saving figure now shown on a young period, the pace line above it still
 project a daily rate". It now gives the rate and says how few days it rests on - "Spent EGP 4,133.10 in 6 days =
 EGP 688.85 a day - worked out from 6 of 39 days, early days move this figure a lot" - and keeps the old withheld
 sentence only when one payment dominates the spending. Undo: revert this commit.
+
+## v89 - one saving figure, and no commitment counted twice (25 Dec 2026)
+The projection already contains the commitments his entries paid (their entries are inside the period's spending),
+so subtracting the whole commitment total from income counted them a second time. What comes off income now is only
+what is still to pay: the commitment total minus what his entries paid (his numbers: 15,120 - 12,146 = 2,974, the
+same figure the "still owed" line shows). One saving figure is shown, after what is still to pay; the number before
+it appears only as a labelled line in the working ("Before your unpaid commitments"), never as a second answer and
+not as a percentage. Undo: revert this commit.
