@@ -1,5 +1,5 @@
 /* Masareef — offline shell */
-const BUILD = 'v61';
+const BUILD = 'v65';
 const CACHE = 'masareef-' + BUILD;
 const FILES = [
   './', 'index.html', 'css/app.css',
@@ -49,6 +49,17 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // let CDN (pdf.js, OCR) go to the network
+  // a page load always asks the network first: a cache that outlives its build must never pin an old app
+  if (req.mode === 'navigate') {
+    e.respondWith(
+      fetch(req).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put('index.html', copy)).catch(() => {});
+        return res;
+      }).catch(() => caches.open(CACHE).then(c => c.match('index.html')))
+    );
+    return;
+  }
   // only this build's cache counts, so an old cache can never serve stale files
   e.respondWith(
     caches.open(CACHE).then(c => c.match(req)).then(hit => hit || fetch(req).then(res => {

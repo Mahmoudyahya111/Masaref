@@ -151,3 +151,9 @@ transfers simply stop counting as spending in the monthly totals, the category b
 unusual-expense check.
 **Undo, both files:** restore `const isMove = e => (e.dir || 'out') === 'move';`
 **Not touched:** no stored entry was changed, re-dated or rewritten.
+
+## v65 - a page load always asks the network (25 Dec 2026)
+The service worker's cache name is tied to its own build marker, and that marker had stopped being bumped while
+the rest of the app moved on, so every build after v61 was served from the old cache: the app the browser ran was
+v61 while the site was v64. Fixed by bumping the worker's marker with the build and making navigation requests
+network-first (cache only when offline). Undo: revert this commit; the app returns to cache-first navigation.
