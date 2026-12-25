@@ -253,11 +253,35 @@
 
   /* his commitments are his own categories: an entry filed under "Gam3eya" is a gam3eya payment,
      whatever its description says. This is the first test, before any guessing. */
+  /* how far apart two short names are, counting a swapped pair as one slip - "Feul" against "Fuel" */
+  function editDist(a, b) {
+    if (a === b) return 0;
+    const m = a.length, n = b.length;
+    if (!m || !n) return Math.max(m, n);
+    const d = [];
+    for (let i = 0; i <= m; i++) d.push([i]);
+    for (let j = 0; j <= n; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[m][n];
+  }
   function catIdsFor(item) {
     const want = norm(item.name);
     if (!want) return [];
     const cats = window.UI.state.cats || [];
-    return cats.filter(c => norm(c.en) === want || norm(c.ar) === want || norm(c.id) === want).map(c => c.id);
+    const exact = cats.filter(c => norm(c.en) === want || norm(c.ar) === want || norm(c.id) === want).map(c => c.id);
+    if (exact.length) return exact;
+    /* his own spelling may differ by a letter ("Feul" / "Fuel"): accept that only when exactly one category
+       is that close, so a guess can never pick between two */
+    if (want.length < 4) return [];
+    const close = cats.filter(c => {
+      const en = norm(c.en), ar = norm(c.ar);
+      return (en && editDist(en, want) <= 1) || (ar && editDist(ar, want) <= 1);
+    }).map(c => c.id);
+    return close.length === 1 ? close : [];
   }
   function byCategory(item, r) {
     const ids = catIdsFor(item);

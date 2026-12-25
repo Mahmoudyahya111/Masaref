@@ -199,3 +199,8 @@ navy that vanished on the dark card. They now use the app's own tokens (--ink, -
 Also: a commitment with nothing in its category inside the period now says when the last payment in that category
 was, if it fell in the 60 days before the period started - so "pending" can be told apart from "paid, but the period
 dates are wrong". Undo: revert this commit.
+
+## v74 - his spelling is allowed to differ by one letter (25 Dec 2026)
+His category list has "Feul" for fuel, so a commitment typed "Fuel" would never have matched. After an exact
+normalised match fails, a commitment now matches a category whose English or Arabic name is one edit away (a typo or
+a swapped pair), and only when exactly one category is that close. Undo: revert this commit.
