@@ -222,6 +222,9 @@
         '</div>';
     };
 
+    function matchedSum() {
+      return outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && mid.has(e.id)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    }
     /* what exactly is outside the daily figure, by name, so the number is never mysterious */
     function rhythmNames() {
       const names = [];
@@ -277,7 +280,7 @@
       row(t('periodTotal'), money(total) + ' ' + status) +
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
-      (vs && vs.matchedCount && spentAll > spent ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(spentAll - spent)) + '</div>' : '') +
+      (vs && vs.matchedCount ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(matchedSum())) + '</div>' : '') +
       (vs && vs.rhythmSpent - onceSpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(vs.rhythmSpent - onceSpent)) + '</div>' : '') +
       (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
       row(t('todayBudget'), !todayCounted
