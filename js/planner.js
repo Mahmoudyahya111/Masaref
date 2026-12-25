@@ -67,7 +67,18 @@
     const outs = outsAll.filter(e => (e.date || '') <= upto);
     const ins = expenses.filter(e => isIn(e) && inRange(e, start, upto));
     const spent = sum(outs), incomeIn = sum(ins);
-    const rate = elapsed > 0 ? spent / elapsed : 0;
+    /* a payment matched to a fixed commitment is a monthly cost, already counted once as a commitment:
+       it must not enter the daily rate and must not be projected forward */
+    const fixedList = Array.isArray(plan.fixed) ? plan.fixed : [];
+    const matchedIds = new Set();
+    for (const f of fixedList) {
+      if (!(f && (f.monthly || f.mk === start.slice(0, 7)))) continue;
+      const st = paidState(f, { outsAll, start });
+      if (st.state === 'paid' && st.entry) matchedIds.add(st.entry.id);
+    }
+    const varOuts = outs.filter(e => !matchedIds.has(e.id));
+    const varSpent = sum(varOuts);
+    const rate = elapsed > 0 ? varSpent / elapsed : 0;
     const projected = ended ? spent : spent + rate * daysLeft;
     /* what he records is the truth: a salary entry in the period is the income the projection uses.
        If none is inside it, the salary received just before it funds it - the most recent one, and only
@@ -98,7 +109,7 @@
     return {
       start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, budget,
       rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
-      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll,
+      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, varSpent, matchedIds, rate, matchedCount: matchedIds.size,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
       savingNet: (income > 0 ? income - projected - fixedThisMonth : null), recordedNotAdded, incomeFrom
@@ -178,7 +189,7 @@
     return row(t('plSaveNow'),
         '<b class="nw ' + (save >= 0 ? 'down' : 'up') + '">' + sign + money(Math.abs(save)) + '</b>' +
         ' <span class="budOf">' + t('plSavedPct') + ' ' + money(r.income) + '</span>') +
-      '<div class="accNote">' + t('plRatePre') + ' ' + money(r.spent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' +
+      '<div class="accNote">' + t('plRatePre') + ' ' + money(r.varSpent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' +
         t('plDaysWord') + ' = ' + money(r.rate) + ' ' + t('plPerDayIs') +
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
         (r.fixedThisMonth > 0 ? ' · ' + t('plMinusFixed') + ' ' + money(r.fixedThisMonth) : '') +
@@ -484,8 +495,9 @@
       html += '<div class="planStep">' + t('plNothingYet') + '</div></div>';
       return html;
     }
-    html += '<div class="planStep">' + t('plRatePre') + ' <b>' + money(r.spent) + '</b> ' + t('plInWord') + ' <b>' +
-      r.elapsed + ' ' + t('plDaysWord') + '</b> → <b>' + money(r.rate) + '</b> ' + t('plPerDayIs') + '</div>';
+    html += '<div class="planStep">' + t('plRatePre') + ' <b>' + money(r.varSpent) + '</b> ' + t('plInWord') + ' <b>' +
+      r.elapsed + ' ' + t('plDaysWord') + '</b> → <b>' + money(r.rate) + '</b> ' + t('plPerDayIs') +
+      (r.matchedCount ? ' · ' + t('plRateExcl') : '') + '</div>';
     if (r.isNow && r.daysLeft > 0) {
       html += '<div class="planStep">' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' × ' + money(r.rate) +
         ' = <b>' + money(r.rate * r.daysLeft) + '</b></div>';
