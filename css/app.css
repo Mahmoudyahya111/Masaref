@@ -377,3 +377,6 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .planPickRow .pc{font-weight:600;color:var(--ink);white-space:nowrap;font-size:12px}
 .planPickRow .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .planPickRow .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a ticked row stays visibly ticked, without adding a column that pushes the category away */
+.planPickRow.on{background:var(--accent-soft)}
+.planPickRow .pk{color:var(--accent);font-weight:700;margin-inline-end:4px}

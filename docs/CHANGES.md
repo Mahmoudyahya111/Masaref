@@ -204,3 +204,10 @@ dates are wrong". Undo: revert this commit.
 His category list has "Feul" for fuel, so a commitment typed "Fuel" would never have matched. After an exact
 normalised match fails, a commitment now matches a category whose English or Arabic name is one edit away (a typo or
 a swapped pair), and only when exactly one category is that close. Undo: revert this commit.
+
+## v75 - several entries per commitment, ticked and unticked (25 Dec 2026)
+The entry list under a commitment is a multi-select: every press toggles one entry in or out, ticked rows carry a
+check and the accent background, the list stays open while he works through it, and the commitment's total is its
+category entries plus everything he ticked himself, with the same partial rule (paid so far, left, last payment).
+An entry he unticks is excluded even when it sits in the commitment's category. Every linked entry, not just the
+first, is out of the variable spending figure. Undo: revert this commit.

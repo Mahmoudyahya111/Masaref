@@ -283,10 +283,17 @@
     }).map(c => c.id);
     return close.length === 1 ? close : [];
   }
+  /* the entry lists he opened stay open while he ticks several entries */
+  const openPicks = new Set();
+  function excludedIds(item, mk) {
+    const v = (item.excluded || {})[mk];
+    return Array.isArray(v) ? v.slice() : (v ? [v] : []);
+  }
   function byCategory(item, r) {
     const ids = catIdsFor(item);
     if (!ids.length) return [];
-    return r.outsAll.filter(e => ids.indexOf(e.cat) > -1);
+    const out = new Set(excludedIds(item, r.start.slice(0, 7)));
+    return r.outsAll.filter(e => ids.indexOf(e.cat) > -1 && !out.has(e.id));
   }
   /* nothing in the category inside this period: was it paid just before the period started?
      that is a different fact from "not paid", and saying which one it is saves him wondering. */
@@ -303,18 +310,16 @@
     const mk = r.start.slice(0, 7);
     const amount = Number(item.amount) || 0;
     const catHits = byCategory(item, r);
-    if (catHits.length) {
-      const sumCat = catHits.reduce((a, e) => a + (Number(e.amount) || 0), 0);
-      const lastCat = catHits.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-      return { state: sumCat + 0.5 >= amount ? 'paid' : 'partial', linked: catHits, paidSum: sumCat,
-        remaining: Math.max(0, Math.round((amount - sumCat) * 100) / 100), last: lastCat, excess: Math.max(0, Math.round((sumCat - amount) * 100) / 100), byCat: true };
+    const picked = linkedIds(item, mk).map(id => r.outsAll.find(x => x.id === id)).filter(Boolean);
+    const seen = new Set(catHits.map(e => e.id));
+    const linked = catHits.concat(picked.filter(e => !seen.has(e.id)));
+    if (linked.length) {
+      const paidSum = linked.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      const remaining = Math.max(0, Math.round((amount - paidSum) * 100) / 100);
+      const last = linked.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+      return { state: remaining <= 0.5 ? 'paid' : 'partial', linked, paidSum, remaining: Math.max(0, remaining), last,
+        excess: Math.max(0, Math.round((paidSum - amount) * 100) / 100), byCat: catHits.length > 0 };
     }
-    const linked = linkedIds(item, mk).map(id => r.outsAll.find(x => x.id === id)).filter(Boolean);
-    const paidSum = linked.reduce((a, e) => a + (Number(e.amount) || 0), 0);
-    const remaining = Math.max(0, Math.round((amount - paidSum) * 100) / 100);
-    const last = linked.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
-    if (linked.length && remaining <= 0.5) return { state: 'paid', linked, paidSum, remaining: 0, last };
-    if (linked.length) return { state: 'partial', linked, paidSum, remaining, last };
 
     /* nothing linked yet: suggest, never decide */
     const key = String(item.matchKey || item.name || '').trim().toLowerCase();
@@ -378,10 +383,13 @@
         const c = window.DB.catById(window.UI.state.cats, e.cat);
         return (c && c.id !== 'other') || (c && e.cat === 'other') ? window.UI.catName(c) : t('plNoCat');
       };
-      html += '<details class="planPickWrap"><summary>' + (st.state === 'paid' || st.state === 'partial' ? t('plPickOther') : t('plChooseEntry')) + '</summary>' +
+      const onIds = new Set((st.linked || []).map(e => e.id));
+      const catSet = new Set(catIdsFor(item));
+      html += '<details class="planPickWrap" data-pick-wrap="' + esc(item.id) + '"' + (openPicks.has(item.id) ? ' open' : '') + '>' +
+        '<summary>' + (st.state === 'paid' || st.state === 'partial' ? t('plPickOther') : t('plChooseEntry')) + '</summary>' +
         '<div class="planPickList">' + opts.map(e =>
-          '<button class="planPickRow" data-pick-for="' + esc(item.id) + '" data-pick-entry="' + esc(e.id) + '">' +
-            '<b class="nw">' + money(e.amount) + '</b><span class="pd">' + esc(e.date) + '</span>' +
+          '<button class="planPickRow' + (onIds.has(e.id) ? ' on' : '') + '" data-pick-for="' + esc(item.id) + '" data-pick-entry="' + esc(e.id) + '" data-pick-cat="' + (catSet.has(e.cat) ? '1' : '') + '">' +
+            '<b class="nw">' + (onIds.has(e.id) ? '<span class="pk">✓</span>' : '') + money(e.amount) + '</b><span class="pd">' + esc(e.date) + '</span>' +
             '<span class="pm"><span class="pc">' + esc(catNameOf(e)) + '</span>' +
             (String(e.note || '').trim() ? '<span class="pn">' + esc(String(e.note).trim()) + '</span>' : '') +
             '</span></button>').join('') +
@@ -834,16 +842,27 @@
       await window.UI.refresh();
     }));
     document.querySelectorAll('.planPickRow').forEach(sel => sel.addEventListener('click', async () => {
-      const id = sel.dataset.pickFor, entryId = sel.dataset.pickEntry;
+      const id = sel.dataset.pickFor, entryId = sel.dataset.pickEntry, isCat = sel.dataset.pickCat === '1';
       if (!entryId) return;
       const mk = r.start.slice(0, 7);
+      openPicks.add(id);                                  // the list he opened stays open after the press
       const fixed = (window.UI.state.plan.fixed || []).map(f => {
         if (f.id !== id) return f;
         const picked = Object.assign({}, f.picked || {});
         const cur = Array.isArray(picked[mk]) ? picked[mk].slice() : (picked[mk] ? [picked[mk]] : []);
-        if (cur.indexOf(entryId) < 0) cur.push(entryId);
-        picked[mk] = cur;
-        return Object.assign({}, f, { picked });
+        const excluded = Object.assign({}, f.excluded || {});
+        const ex = Array.isArray(excluded[mk]) ? excluded[mk].slice() : (excluded[mk] ? [excluded[mk]] : []);
+        if (isCat) {
+          /* it is in the commitment's category, so it is counted already: a press takes it back out, another puts it back */
+          const at = ex.indexOf(entryId);
+          if (at < 0) ex.push(entryId); else ex.splice(at, 1);
+          excluded[mk] = ex;
+        } else {
+          const at = cur.indexOf(entryId);
+          if (at < 0) cur.push(entryId); else cur.splice(at, 1);
+          picked[mk] = cur;
+        }
+        return Object.assign({}, f, { picked, excluded });
       });
       await saveSettings({ fixed });
       window.UI.state.plan = await settings();
