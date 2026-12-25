@@ -258,7 +258,7 @@
     /* nothing named like it: suggest, never decide. One entry in the period whose amount is exactly
        the commitment's amount, and which no other commitment has claimed, is a strong candidate. */
     const taken = new Set();
-    for (const f of r.fixed) {
+    for (const f of (Array.isArray(r.fixed) ? r.fixed : [])) {
       if (!f || f.id === item.id) continue;
       const st2 = paidStateShallow(f, r);
       if (st2 && st2.state === 'paid' && st2.entry) taken.add(st2.entry.id);
