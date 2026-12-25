@@ -328,7 +328,8 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .planSalRow.planExpected small{color:#8a5a00}
 
 /* the planner must never push the page sideways: a long row wraps instead of widening the card */
-html,body{max-width:100%;overflow-x:hidden}
+/* no overflow rule on html/body: that is what stopped the page scrolling vertically.
+   Nothing here may clip an axis - the rows below are made to fit instead. */
 .view,#app{min-width:0;max-width:100%}
 .card,.planCard{min-width:0;max-width:100%}
 .planBig b,.planBig span,.planStep,.planStored,.planThin,.accNote,.planConvert,.planResult{overflow-wrap:anywhere;word-break:break-word}
