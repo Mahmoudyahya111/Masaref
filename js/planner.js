@@ -98,7 +98,9 @@
     const lumpShare = (biggest && varSpent > 0) ? (Number(biggest.amount) || 0) / varSpent : 0;
     const tooYoung = isNow && elapsed < 7;
     const tooLumpy = isNow && lumpShare >= 0.3;
-    const canProject = !ended && !notStarted && !tooYoung && !tooLumpy && varSpent > 0;
+    /* a short window is a caveat, not a reason to hide the number he asked for. We withhold only when a single
+       payment dominates the spending (a rate would be fiction) - and, separately, when there is no income at all. */
+    const canProject = !ended && !notStarted && !tooLumpy && varSpent > 0;
     const projected = canProject ? spent + rate * daysLeft : spent;
     /* what he records is the truth: a salary entry in the period is the income the projection uses.
        If none is inside it, the salary received just before it funds it - the most recent one, and only
@@ -201,7 +203,7 @@
       return row(t('plSaveNow'), '<span class="budEmpty">' + t('plNoIncomeShort') + '</span>') +
         '<div class="accNote">' + t('plIncomeNone') + '</div>';
     }
-    if (!r.canProject && r.isNow) {
+    if (r.savings === null && r.isNow) {
       return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooEarly') + '</span>') +
         '<div class="accNote">' + guardText(r) + '</div>';
     }
@@ -218,7 +220,8 @@
         t('plDaysWord') + ' = ' + money(r.rate) + ' ' + t('plPerDayIs') +
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
         (r.fixedThisMonth > 0 ? ' · ' + t('plMinusFixed') + ' ' + money(r.fixedThisMonth) : '') +
-        (r.isPast ? ' · ' + t('plPastShort') : '') + '</div>';
+        (r.isPast ? ' · ' + t('plPastShort') : '') + '</div>' +
+        (youngCaveat(r) ? '<div class="accNote">' + youngCaveat(r) + '</div>' : '');
   }
 
   /* ---------- the responsibilities he types in, and the subtraction ---------- */
@@ -424,16 +427,30 @@
   }
 
   /* what to say instead of a projection: the facts, and why a rate would mislead */
+  /* what a payment is called when he wrote no comment: its category, never an empty gap */
+  function labelOf(e) {
+    if (!e) return '';
+    const note = String(e.note || '').trim();
+    if (note) return note;
+    const c = window.DB.catById(window.UI.state.cats || [], e.cat);
+    return c ? window.UI.catName(c) : '';
+  }
+
+  /* the facts behind a withheld figure, each one only when it is true */
   function guardText(r) {
     const parts = [];
     parts.push(t('plGuardSpent') + ' ' + money(r.varSpent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord'));
     if (r.matchedCount) parts.push(t('plGuardOut') + ' ' + money(Math.max(0, r.spent - r.varSpent - (r.rhythmSpent || 0))));
-    if (r.biggest) {
-      parts.push(t('plGuardBiggest') + ' ' + money(r.biggest.amount) + ' · ' + (r.biggest.note || '') + ' · ' + r.biggest.date);
-    }
-    if (r.tooYoung) parts.push(t('plGuardEarly'));
-    else if (r.tooLumpy) parts.push(t('plGuardLumpy') + ' ' + Math.round(r.lumpShare * 100) + '%');
+    if (r.biggest) parts.push(t('plGuardBiggest') + ' ' + money(r.biggest.amount) + ' · ' + labelOf(r.biggest) + ' · ' + r.biggest.date);
+    if (r.income <= 0) parts.push(t('plWhyNoIncome'));
+    if (r.tooLumpy) parts.push(t('plWhyLumpy').replace('{p}', Math.round(r.lumpShare * 100)));
+    if (r.tooYoung) parts.push(t('plWhyYoung').replace('{d}', r.elapsed).replace('{n}', r.days));
     return parts.join(' · ');
+  }
+
+  /* shown with the figure when the only caveat is a young period */
+  function youngCaveat(r) {
+    return r.tooYoung ? t('plYoungCaveat').replace('{d}', r.elapsed).replace('{n}', r.days) : '';
   }
 
   function ledgerCard(r) {
@@ -678,6 +695,7 @@
       const pct = r.income > 0 ? Math.round((r.savings / r.income) * 100) : 0;
       html += '<div class="planResult"><span>' + t('plSaved') + '</span><b class="' + (r.savings >= 0 ? 'down' : 'up') + '">' +
         money(r.savings) + '</b><small>' + pct + '% ' + t('plOfIncome') + ' ' + money(r.income) + '</small></div>';
+      if (youngCaveat(r)) html += '<div class="accNote">' + youngCaveat(r) + '</div>';
     }
     if (r.fixedThisMonth > 0 && r.savings !== null) {
       html += '<div class="planStep">' + t('plSaveNet') + ': <b>' + money(r.savingNet) + '</b> (' + t('plMinusFixed') + ' ' + money(r.fixedThisMonth) + ')</div>';

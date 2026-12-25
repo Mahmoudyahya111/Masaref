@@ -261,3 +261,13 @@ days = EGP 7.69 a day" instead of "EGP EGP 300". Undo: revert.
 The guard line under the saving card counted every entry outside the rate, including one-time payments, so it said
 13,866 where the daily budget card said 13,566. It now counts the commitment-matched entries only, like the card.
 Undo: revert this commit.
+
+## v86 - the saving figure is shown with its caveat, and the withheld state says why (25 Dec 2026)
+Rule chosen: a young period is a caveat, not a reason to hide the number he asked for. The figure is shown with one
+line - "Worked out from 6 of 39 days - early days move this figure a lot." - and it is withheld only when a single
+payment dominates the period's spending (30% or more of it) or when there is no income recorded to save from.
+The withheld state now lists the reasons that are actually true, one short clause each: days elapsed of the total,
+the dominating payment's share, and missing income - so "too early to project" can no longer mean three different
+things at once. The largest-payment line names the category when he wrote no comment, instead of printing a gap.
+The commitments note under "spent in the period" now takes its figure from the same computation as the guard line,
+so the two can never disagree again. Undo: revert this commit.

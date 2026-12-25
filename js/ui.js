@@ -280,7 +280,7 @@
       row(t('periodTotal'), money(total) + ' ' + status) +
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
-      (vs && vs.matchedCount ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(matchedSum())) + '</div>' : '') +
+      (vs && vs.matchedCount ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(Math.max(0, vs.spentAll - vs.varSpent - vs.rhythmSpent))) + '</div>' : '') +
       (vs && vs.rhythmSpent - onceSpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(vs.rhythmSpent - onceSpent)) + '</div>' : '') +
       (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
       row(t('todayBudget'), !todayCounted
