@@ -253,13 +253,26 @@
 
   /* his commitments are his own categories: an entry filed under "Gam3eya" is a gam3eya payment,
      whatever its description says. This is the first test, before any guessing. */
-  function byCategory(item, r) {
+  function catIdsFor(item) {
     const want = norm(item.name);
     if (!want) return [];
     const cats = window.UI.state.cats || [];
-    const ids = cats.filter(c => norm(c.en) === want || norm(c.ar) === want || norm(c.id) === want).map(c => c.id);
+    return cats.filter(c => norm(c.en) === want || norm(c.ar) === want || norm(c.id) === want).map(c => c.id);
+  }
+  function byCategory(item, r) {
+    const ids = catIdsFor(item);
     if (!ids.length) return [];
     return r.outsAll.filter(e => ids.indexOf(e.cat) > -1);
+  }
+  /* nothing in the category inside this period: was it paid just before the period started?
+     that is a different fact from "not paid", and saying which one it is saves him wondering. */
+  function beforePeriod(item, start) {
+    const ids = catIdsFor(item);
+    if (!ids.length) return null;
+    const from = dadd(start, -60), to = dadd(start, -1);
+    const rows = (window.UI.state.expenses || []).filter(e => isOut(e) && (e.date || '') >= from && (e.date || '') <= to && ids.indexOf(e.cat) > -1);
+    if (!rows.length) return null;
+    return rows.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0];
   }
 
   function paidState(item, r) {
@@ -326,7 +339,9 @@
     } else if (st.state === 'ambiguous') {
       html = '<div class="planPaid amb">' + t('plAmbiguous') + ' ' + st.options.length + '</div>';
     } else {
-      html = '<div class="planPaid pend">' + t('plPending') + '</div>';
+      const before = beforePeriod(item, r.start);
+      html = '<div class="planPaid pend">' + t('plPending') + '</div>' +
+        (before ? '<div class="accNote">' + t('plBeforePeriod').replace('{x}', money(before.amount)).replace('{d}', before.date) + '</div>' : '');
     }
     /* one quiet line per commitment. The list is there when he asks for it and never before: an entry list
        shouting under every row is what made the screen hard to read, and a matched row already has its answer. */

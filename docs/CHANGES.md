@@ -191,3 +191,11 @@ press; nothing renders under a commitment until he asks. Undo: revert this commi
 ## v72 - every picker row says what it is (25 Dec 2026)
 Each entry in the commitment picker now carries its category on the second line, with his comment after it when he
 wrote one, and "no category" when the entry has none - so a row is never just an amount and a date. Undo: revert.
+
+## v73 - the category line is readable in both modes, and "not paid" says which kind of not paid (25 Dec 2026)
+The new picker styles used variable names the app does not define (--txt/--mut/--card), so they fell back to a dark
+navy that vanished on the dark card. They now use the app's own tokens (--ink, --muted, --line, --card): category in
+--ink at 600 weight, date and comment in --muted, readable in both schemes.
+Also: a commitment with nothing in its category inside the period now says when the last payment in that category
+was, if it fell in the 60 days before the period started - so "pending" can be told apart from "paid, but the period
+dates are wrong". Undo: revert this commit.
