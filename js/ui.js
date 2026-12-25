@@ -118,6 +118,7 @@
     state.dailyBudget = Number(await window.DB.get('dailyBudget', 0)) || 0;
     state.budgetStart = await window.DB.get('budgetStart', '');
     state.budgetEnd = await window.DB.get('budgetEnd', '');
+    state.plan = window.Planner ? await window.Planner.settings() : null;
   }
 
   /* ---------- daily budget over a period: he sets the amount and the dates, everything else is worked out ---------- */
@@ -264,6 +265,7 @@
     let html = '';
 
     html += budgetBlock();
+    if (window.Planner) html += window.Planner.homeCard();
 
     const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
     if (window.__install && !standalone && !localStorage.getItem('m_install_hide')) {
@@ -401,6 +403,9 @@
       toast(rows.length + ' ' + t('movedEntries'));
     }); });
 
+    const pl = $('#view').querySelector('[data-plan]');
+    if (pl) pl.addEventListener('click', ev => { ev.stopPropagation(); window.Planner.open(); });
+
     const ih = $('#installHide');
     if (ih) ih.addEventListener('click', () => { localStorage.setItem('m_install_hide', '1'); refresh(); });
     const ib = $('#installBtn');
@@ -494,6 +499,7 @@
     if (e.type === 'tab') { setTab(e.from || 'home'); return; }
     if (e.type === 'review') { if (window.Pages && window.Pages.cancelReview) window.Pages.cancelReview(); return; }
     if (e.type === 'statement') { setTab('import'); return; }
+    if (e.type === 'plan') { setTab('home'); return; }
   });
 
   function openSheet(exp) {
@@ -761,6 +767,7 @@
     $('#fab').style.display = state.tab === 'settings' ? 'none' : 'grid';
     if (state.tab === 'home') renderHome();
     else if (state.tab === 'insights') window.Pages.renderInsights();
+    else if (state.tab === 'plan') window.Planner.render();
     else if (state.tab === 'import') window.Pages.renderImport();
     else window.Pages.renderSettings();
   }
