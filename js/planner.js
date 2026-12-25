@@ -114,6 +114,38 @@
       '<button class="linkbtn" data-plan="open">' + t('plOpen') + ' ›</button></div>' + body + '</div>';
   }
 
+  /* ---------- the line inside his daily budget card ----------
+     The daily budget is the card he reads every day, so the saving figure lives there too:
+     what he spent a day so far this month, where that ends up, and what is left over. */
+  function dailySavingHtml() {
+    const st = window.UI.state;
+    if (!st.plan) return '';
+    const mk = st.mk || thisMonth();
+    const r = compute(st.expenses, st.cats, mk, st.plan);
+    const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
+
+    if (!r.isNow && !r.isPast) return '';
+    if (!r.spent) return '<div class="accNote">' + t('plNothingYet') + '</div>';
+
+    if (r.incomeSrc === 'none') {
+      return row(t('plSaveNow'), '<span class="budEmpty">' + t('plNoIncomeShort') + '</span>') +
+        '<div class="accNote">' + t('plIncomeNone') + '</div>';
+    }
+    if (!r.enough) {
+      return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooLittleShort') + '</span>') +
+        '<div class="accNote">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
+    }
+    const save = r.isPast ? (r.income - r.spent) : r.savings;
+    const sign = save >= 0 ? '' : '-';
+    return row(t('plSaveNow'),
+        '<b class="nw ' + (save >= 0 ? 'down' : 'up') + '">' + sign + money(Math.abs(save)) + '</b>' +
+        ' <span class="budOf">' + t('plSavedPct') + ' ' + money(r.income) + '</span>') +
+      '<div class="accNote">' + t('plRatePre') + ' ' + money(r.spent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' +
+        t('plDaysWord') + ' = ' + money(r.rate) + ' ' + t('plPerDayIs') +
+        (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
+        (r.isPast ? ' · ' + t('plPastShort') : '') + '</div>';
+  }
+
   /* ---------- the planner screen ---------- */
   function open() {
     window.UI.state.tab = 'plan';
@@ -277,5 +309,5 @@
     });
   }
 
-  window.Planner = { settings, saveSettings, compute, homeCard, open, render, suggestion };
+  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, open, render, suggestion };
 })();

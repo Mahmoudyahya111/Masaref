@@ -245,6 +245,7 @@
         ? '<span class="budEmpty">' + t('nothingCounted') + '</span>'
         : nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
           nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow))) +
+      (window.Planner ? window.Planner.dailySavingHtml() : '') +
       '</div>';
   }
 

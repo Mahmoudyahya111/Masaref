@@ -1,5 +1,26 @@
 # Changes
 
+## 2026-12-25 - the saving figure sits inside his daily budget card (v34)
+
+His words: "I meant also the cirrent daily budget needs to see how much spent in a day and according to that
+how much am i expected to save".
+
+**Where:** `js/ui.js` `budgetBlock()` (the card on Home and on Insights) calls
+`window.Planner.dailySavingHtml()`; the computation and the words live in `js/planner.js`.
+
+**What it adds to that card:** a row "Expected saving this month" with the amount and what it is a share of,
+and under it the arithmetic in one line - what he spent so far this month, over how many days, the rate that
+gives a day, the days left and where the month ends up. The Today row above it already says what he spent
+today against what today allows; nothing there changed.
+
+For a month that has ended the row shows the actual figure (money in minus money spent) and says so, instead
+of projecting. With no income recorded and none set, or under five entries, the row says that instead of a
+number. The planner screen still carries the full working, the budget and the category caps.
+
+**Undo:** remove the `(window.Planner ? window.Planner.dailySavingHtml() : '')` line from `budgetBlock()`.
+
+**Not touched:** no stored entry, no setting, and the daily budget's own arithmetic is unchanged.
+
 ## 2026-12-25 - a new build actually reaches the phone (build marker v33)
 
 Found while pressing the planner live: the page said `v32`, loaded `js/planner.js` (new) and still ran the
