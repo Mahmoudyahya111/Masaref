@@ -840,5 +840,5 @@
     return { varSpent, matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0) };
   }
 
-  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, open, render, suggestion };
+  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, open, render, suggestion , debug: () => { const st = window.UI.state; const r = compute(st.expenses, st.cats, periodOf(), st.plan); return { spent: r.spent, varSpent: r.varSpent, matched: [...r.matchedIds], rate: r.rate, fixed: (st.plan.fixed || []).map(f => f.name + ':' + f.monthly), cats: (window.UI.state.cats || []).length }; }};
 })();
