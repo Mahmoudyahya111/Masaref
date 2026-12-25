@@ -10,8 +10,18 @@
   const catName = c => window.UI.catName(c);
 
   const todayStr = () => window.DB.todayStr();
-  const thisMonth = () => todayStr().slice(0, 7);
-  function daysInMonth(mk) { const p = mk.split('-').map(Number); return new Date(p[0], p[1], 0).getDate(); }
+  function dparse(ds) { const a = (ds || '').split('-').map(Number); return new Date(a[0], (a[1] || 1) - 1, a[2] || 1); }
+  function dfmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dadd(ds, n) { const d = dparse(ds); d.setDate(d.getDate() + n); return dfmt(d); }
+  function ddiff(a, b) { return Math.round((dparse(b) - dparse(a)) / 86400000); }
+  /* The budget period he set for the daily budget is the period everything is worked out over -
+     not a calendar month. Same defaults as the daily budget card: today, thirty days. */
+  function periodOf() {
+    const st = window.UI.state;
+    const start = st.budgetStart || todayStr();
+    const end = st.budgetEnd || dadd(start, 29);
+    return { start, end, days: Math.max(1, ddiff(start, end) + 1) };
+  }
 
   /* ---------- settings (his to set; nothing here touches an entry) ---------- */
   async function settings() {
@@ -34,70 +44,70 @@
   function isIn(e) { return (e.dir || 'out') === 'in'; }
   const sum = a => a.reduce((x, e) => x + (Number(e.amount) || 0), 0);
 
-  function monthSplit(expenses, mk) {
-    const outs = [], ins = [];
-    for (const e of expenses) {
-      if ((e.date || '').slice(0, 7) !== mk) continue;
-      if (isOut(e)) outs.push(e); else if (isIn(e)) ins.push(e);
-    }
-    return { outs, ins };
-  }
   function byCat(outs, cats) {
     const m = new Map();
     for (const e of outs) m.set(e.cat || 'other', (m.get(e.cat || 'other') || 0) + (Number(e.amount) || 0));
     return [...m.entries()].map(([id, total]) => ({ id, total, cat: window.DB.catById(cats, id) })).sort((a, b) => b.total - a.total);
   }
-  /* a cap suggestion taken from his own spending in the same category, not from a rule of thumb */
-  function suggestion(expenses, catId, mk) {
-    const seen = [];
-    for (let i = 1; i <= 3; i++) {
-      const k = window.DB.shiftMonth(mk, -i);
-      const s = sum(monthSplit(expenses, k).outs.filter(e => (e.cat || 'other') === catId));
-      if (s > 0) seen.push(s);
-    }
-    if (!seen.length) return null;
-    return Math.round(seen.reduce((a, b) => a + b, 0) / seen.length);
-  }
-
   /* ---------- the arithmetic ---------- */
-  function compute(expenses, cats, mk, plan) {
-    const td = todayStr(), nowMk = td.slice(0, 7);
-    const dim = daysInMonth(mk);
-    const isNow = mk === nowMk;
-    const isPast = mk < nowMk;
-    const elapsed = isNow ? Number(td.slice(8, 10)) : (isPast ? dim : 0);
-    const sp = monthSplit(expenses, mk);
-    const spent = sum(sp.outs), incomeIn = sum(sp.ins);
-    const daysLeft = Math.max(0, dim - elapsed);
+  function compute(expenses, cats, per, plan) {
+    const td = todayStr();
+    const start = per.start, end = per.end, days = Math.max(1, per.days);
+    const notStarted = td < start;
+    const ended = td > end;
+    const isNow = !notStarted && !ended;
+    const elapsed = notStarted ? 0 : (ended ? days : ddiff(start, td) + 1);
+    const daysLeft = Math.max(0, days - elapsed);
+    const upto = td < end ? td : end;                    // a future-dated entry is not spending yet
+    const inRange = (e, a, b) => (e.date || '') >= a && (e.date || '') <= b;
+    const outs = expenses.filter(e => isOut(e) && inRange(e, start, upto));
+    const ins = expenses.filter(e => isIn(e) && inRange(e, start, upto));
+    const spent = sum(outs), incomeIn = sum(ins);
     const rate = elapsed > 0 ? spent / elapsed : 0;
-    const projected = isNow ? spent + rate * daysLeft : spent;
-    const income = sp.ins.length ? incomeIn : (plan.income || 0);
-    const incomeSrc = sp.ins.length ? 'recorded' : (plan.income > 0 ? 'set' : 'none');
+    const projected = ended ? spent : spent + rate * daysLeft;
+    const income = ins.length ? incomeIn : (plan.income || 0);
+    const incomeSrc = ins.length ? 'recorded' : (plan.income > 0 ? 'set' : 'none');
     const budget = plan.monthly || 0;
     const savings = income > 0 ? income - projected : null;
     const savingsAtBudget = (income > 0 && budget > 0) ? income - budget : null;
-    const enough = spent > 0 && sp.outs.length >= 5 && elapsed >= 5;
-    const catRows = byCat(sp.outs, cats);
+    const enough = spent > 0 && outs.length >= 5 && elapsed >= 5;
+    const catRows = byCat(outs, cats);
     const fixed = Array.isArray(plan.fixed) ? plan.fixed : [];
     const fixedMonthly = fixed.filter(f => f && f.monthly).reduce((a, f) => a + (Number(f.amount) || 0), 0);
-    const fixedThisMonth = fixed.filter(f => f && (f.monthly || f.mk === mk)).reduce((a, f) => a + (Number(f.amount) || 0), 0);
-    const last = monthSplit(expenses, window.DB.shiftMonth(mk, -1));
-    const lastSpent = sum(last.outs);
+    const fixedThisMonth = fixed.filter(f => f && (f.monthly || f.mk === start.slice(0, 7))).reduce((a, f) => a + (Number(f.amount) || 0), 0);
+    /* the period before this one, of the same length - not last calendar month */
+    const prevEnd = dadd(start, -1), prevStart = dadd(prevEnd, -(days - 1));
+    const lastSpent = expenses.filter(e => isOut(e) && inRange(e, prevStart, prevEnd)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     return {
-      mk, dim, isNow, isPast, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, budget,
-      rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: sp.outs.length,
-      fixed, fixedMonthly, fixedThisMonth, lastSpent,
+      start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, budget,
+      rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
+      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
       savingNet: (income > 0 ? income - projected - fixedThisMonth : null)
     };
   }
 
+  /* a cap suggestion from the same category in the three periods before this one */
+  function suggestion(expenses, catId, per) {
+    const seen = [];
+    let end = dadd(per.start, -1);
+    for (let i = 0; i < 3; i++) {
+      const start = dadd(end, -(per.days - 1));
+      const s = expenses.filter(e => isOut(e) && (e.cat || 'other') === catId && (e.date || '') >= start && (e.date || '') <= end)
+        .reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      if (s > 0) seen.push(s);
+      end = dadd(start, -1);
+    }
+    if (!seen.length) return null;
+    return Math.round(seen.reduce((a, b) => a + b, 0) / seen.length);
+  }
+
   /* ---------- the card on Home ---------- */
   function homeCard() {
     const st = window.UI.state;
     if (!st.plan) return '';
-    const r = compute(st.expenses, st.cats, st.mk, st.plan);
+    const r = compute(st.expenses, st.cats, periodOf(), st.plan);
     let body = '';
     if (r.budget > 0) {
       const left = r.budget - r.spent;
@@ -132,8 +142,7 @@
   function dailySavingHtml() {
     const st = window.UI.state;
     if (!st.plan) return '';
-    const mk = st.mk || thisMonth();
-    const r = compute(st.expenses, st.cats, mk, st.plan);
+    const r = compute(st.expenses, st.cats, periodOf(), st.plan);
     const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
 
     if (!r.isNow && !r.isPast) return '';
@@ -317,7 +326,7 @@
     let html = '<div class="card"><h3>' + t('plCatsTitle') + '</h3><div class="progress" style="text-align:start">' + t('plCatsHint') + '</div>';
     for (const c of r.cats.slice(0, 10)) {
       const cap = Number(window.UI.state.plan.cats[c.id] || 0);
-      const sug = suggestion(window.UI.state.expenses, c.id, r.mk);
+      const sug = suggestion(window.UI.state.expenses, c.id, r);
       const over = cap > 0 && c.total > cap;
       html += '<div class="planCat"><div class="planCatTop"><span>' + c.cat.e + ' ' + esc(catName(c.cat)) + '</span>' +
         '<b class="' + (over ? 'up' : '') + '">' + money(c.total) + (cap > 0 ? ' / ' + money(cap) : '') + '</b></div>' +
@@ -335,15 +344,16 @@
   async function render() {
     const st = window.UI.state;
     if (!st.plan) st.plan = await settings();
-    const r = compute(st.expenses, st.cats, st.mk, st.plan);
+    const r = compute(st.expenses, st.cats, periodOf(), st.plan);
 
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'home'));
-    $('#monthLabel').textContent = window.UI.monthLabel(st.mk);
+    const bfmt = ds => { try { return dparse(ds).toLocaleDateString(window.I18N.getLang() === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ds; } };
+    $('#monthLabel').textContent = bfmt(r.start) + ' → ' + bfmt(r.end);
     $('#monthTotal').textContent = money(r.spent);
     $('#fab').style.display = 'none';
     const pm = $('#prevM'), nm = $('#nextM');
-    if (pm) pm.style.visibility = 'visible';
-    if (nm) nm.style.visibility = 'visible';
+    if (pm) pm.style.visibility = 'hidden';
+    if (nm) nm.style.visibility = 'hidden';
 
     let html = ledgerCard(r) + respCard(r) + budgetCard(r) + progressCard(r) + savingCard(r) + changesCard(r) + capsCard(r);
     html += '<div class="card"><div class="accNote">' + t('plReadOnly') + '</div></div>';
@@ -364,7 +374,7 @@
       const amt = parseFloat(String($('#plFAmt').value || '0').replace(/[^\d.-]/g, '')) || 0;
       if (!name || amt <= 0) { window.UI.toast(t('plRespNeedBoth')); return; }
       const fixed = (window.UI.state.plan.fixed || []).slice();
-      fixed.push({ id: 'f' + Date.now().toString(36), name, amount: amt, monthly: !!$('#plFMonthly').checked, mk: r.mk });
+      fixed.push({ id: 'f' + Date.now().toString(36), name, amount: amt, monthly: !!$('#plFMonthly').checked, mk: r.start.slice(0, 7) });
       await saveSettings({ fixed });
       window.UI.state.plan = await settings();
       window.UI.toast(t('saved'));
