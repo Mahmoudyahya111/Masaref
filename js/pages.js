@@ -319,6 +319,7 @@
       html += '<div class="card"><button class="btn" id="installBtn2">📲 ' + t('install') + ' — ' + t('appName') + '</button></div>';
     }
     html += '<div class="card"><button class="btn danger sm" id="wipe">' + t('clearAll') + '</button></div>';
+    html += '<div class="progress" style="text-align:start;margin:14px 0 0;font-size:11.5px;color:var(--muted)">' + t('buildLabel') + ' ' + esc(window.APP_BUILD || '?') + '</div>';
     $('#view').innerHTML = html;
 
     document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', async () => {
