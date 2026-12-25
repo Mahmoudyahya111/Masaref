@@ -360,3 +360,14 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .planResp .planPick{margin:4px 0 0;flex:1 0 100%;padding:7px;font-size:13px;min-width:0}
 
 .planAccept{font-size:13px;padding:6px 0;color:var(--accent);font-weight:700}
+
+/* the entry picker: one line per entry, amount first, scrolls instead of hiding rows */
+.planPickWrap{flex:1 0 100%;margin:4px 0 0}
+.planPickHead{font-size:11.5px;color:var(--mut,#64748b);margin:0 0 4px}
+.planPickList{max-height:216px;overflow-y:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line,#e2e8f0);border-radius:10px;background:var(--card,#fff)}
+.planPickRow{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line,#e2e8f0);background:transparent;padding:9px 10px;font:inherit;font-size:12.5px;text-align:start;cursor:pointer}
+.planPickRow:last-child{border-bottom:0}
+.planPickRow:active{background:rgba(0,0,0,.04)}
+.planPickRow .nw{font-weight:700;white-space:nowrap}
+.planPickRow .pd{color:var(--mut,#64748b);white-space:nowrap;font-size:11.5px}
+.planPickRow .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

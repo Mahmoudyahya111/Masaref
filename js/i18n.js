@@ -266,7 +266,7 @@
       plChooseEntry: 'اختار العملية', plPicked: 'إنت اخترت العملية دي', plPickedSaved: 'اتحفظ للشهر ده.',
       plRateExcl: 'الالتزامات الشهرية مش داخلة في المعدل ده',
       plIsThisIt: 'هل دي', plPartPaid: 'اتدفع منها', plMoreThanCommitment: 'أكتر من الالتزام - محسوبة كمصروف، مش متجاهلة', plStillLeft: 'لسه فاضل', plLastPaid: 'آخر دفعة', plYesThisOne: 'أيوه دي',
-      plGuardSpent: 'صرفت', plGuardBiggest: 'أكبر عملية:',
+      plGuardSpent: 'صرفت', plGuardOut: 'منها التزامات، برة المعدل:', plGuardBiggest: 'أكبر عملية:',
       plGuardEarly: 'بدري على توقع معدل يومي في الفترة دي',
       plGuardLumpy: 'عملية واحدة نسبتهم من اللي صرفته لحد دلوقتي، فالمعدل اليومي هيضلل:',
       plTooEarly: 'بدري على التوقع', plOwed: 'لسه مستحق في الفترة دي:', plOwedNote: 'مش متحجز - عملياتك هي اللي بتتحسب، فالتوفير بيقل لما تدفعه.',

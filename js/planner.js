@@ -331,9 +331,13 @@
     /* the list: always there for anything not fully paid, so nothing depends on names or amounts */
     if (st.state !== 'paid') {
       const opts = candidates(item, r);
-      html += '<select class="inp planPick" data-pick-for="' + esc(item.id) + '"><option value="">' + t('plChooseEntry') + '</option>' +
-        opts.map(e => '<option value="' + esc(e.id) + '">' + esc((e.note || '') + ' · ' + money(e.amount) + ' · ' + e.date) + '</option>').join('') +
-        '</select>';
+      const nameOf = e => String(e.note || '').trim() || window.UI.catName(window.DB.catById(window.UI.state.cats, e.cat));
+      html += '<div class="planPickWrap"><div class="planPickHead">' + t('plChooseEntry') + ' · ' + opts.length + '</div>' +
+        '<div class="planPickList">' + opts.map(e =>
+          '<button class="planPickRow" data-pick-for="' + esc(item.id) + '" data-pick-entry="' + esc(e.id) + '">' +
+            '<b class="nw">' + money(e.amount) + '</b><span class="pd">' + esc(e.date) + '</span>' +
+            '<span class="pn">' + esc(nameOf(e)) + '</span></button>').join('') +
+        '</div></div>';
     }
     return html;
   }
@@ -353,7 +357,8 @@
   /* what to say instead of a projection: the facts, and why a rate would mislead */
   function guardText(r) {
     const parts = [];
-    parts.push(t('plGuardSpent') + ' ' + money(r.spent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord'));
+    parts.push(t('plGuardSpent') + ' ' + money(r.varSpent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord'));
+    if (r.matchedCount) parts.push(t('plGuardOut') + ' ' + money(r.spent - r.varSpent));
     if (r.biggest) {
       parts.push(t('plGuardBiggest') + ' ' + money(r.biggest.amount) + ' · ' + (r.biggest.note || '') + ' · ' + r.biggest.date);
     }
@@ -780,8 +785,8 @@
       window.UI.toast(t('plPickedSaved'));
       await window.UI.refresh();
     }));
-    document.querySelectorAll('[data-pick-for]').forEach(sel => sel.addEventListener('change', async () => {
-      const id = sel.dataset.pickFor, entryId = sel.value;
+    document.querySelectorAll('.planPickRow').forEach(sel => sel.addEventListener('click', async () => {
+      const id = sel.dataset.pickFor, entryId = sel.dataset.pickEntry;
       if (!entryId) return;
       const mk = r.start.slice(0, 7);
       const fixed = (window.UI.state.plan.fixed || []).map(f => {

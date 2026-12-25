@@ -173,3 +173,10 @@ Undo: revert this commit; every reload returns to Home.
 The planner opened by setting the tab directly, so it never wrote `#plan`; boot now also reads the address itself
 before the first render. Reload lands on the page he was on, with the same period (the period is his saved
 daily-budget dates, so it comes back with the page). Undo: revert this commit.
+
+## v70 - one spending figure, and a picker he can read (25 Dec 2026)
+The guard line under the saving card printed the period's total spending while the rate line printed the variable
+figure, so two different "spent" numbers appeared on one screen (78,652.25 vs 65,086.25). The guard now prints the
+same variable figure and names what is out of it ("of which commitments, out of the rate: 13,566").
+The commitment picker is no longer a <select>: it is a scrollable list, one line per entry, amount first, then date,
+then description, closest in amount first. Undo: revert this commit.
