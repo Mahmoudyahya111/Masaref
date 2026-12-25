@@ -329,13 +329,17 @@
       html += '<div class="planStored">' + t('plSalLogged') + '</div>';
       for (const m of months.slice(0, 6)) {
         const x = rec[m];
-        html += '<div class="planSalRow"><span>' + m + '</span><b>' + money(x.amount) + '</b>' +
-          '<small>' + (x.date || '') + (x.matched === false ? ' · ' + t('plSalEntryUsed') : '') + '</small></div>';
+        /* the effective figure is his entry when there is one; what he stated is shown beside it */
+        const eff = (x.entryAmount != null && x.entryAmount > 0) ? x.entryAmount : x.amount;
+        html += '<div class="planSalRow"><span>' + m + '</span><b>' + money(eff) + '</b>' +
+          '<small>' + (x.date || '') + (x.matched === false ? ' · ' + t('plSalEntryUsed') + ' (' + money(x.amount) + ')' : '') + '</small></div>';
       }
       /* a month he has not recorded is shown as expected - never as received */
       const next = window.DB.shiftMonth(months[0], 1);
       if (!rec[next]) {
-        html += '<div class="planSalRow planExpected"><span>' + next + '</span><b>' + money(rec[months[0]].amount) + '</b>' +
+        const last = rec[months[0]];
+        const effLast = (last.entryAmount != null && last.entryAmount > 0) ? last.entryAmount : last.amount;
+        html += '<div class="planSalRow planExpected"><span>' + next + '</span><b>' + money(effLast) + '</b>' +
           '<small>' + t('plSalExpected') + '</small></div>';
       }
     }
