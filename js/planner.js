@@ -63,7 +63,8 @@
     const daysLeft = Math.max(0, days - elapsed);
     const upto = td < end ? td : end;                    // a future-dated entry is not spending yet
     const inRange = (e, a, b) => (e.date || '') >= a && (e.date || '') <= b;
-    const outs = expenses.filter(e => isOut(e) && inRange(e, start, upto));
+    const outsAll = expenses.filter(e => isOut(e) && inRange(e, start, end));   // whole period, for matching
+    const outs = outsAll.filter(e => (e.date || '') <= upto);
     const ins = expenses.filter(e => isIn(e) && inRange(e, start, upto));
     const spent = sum(outs), incomeIn = sum(ins);
     const rate = elapsed > 0 ? spent / elapsed : 0;
@@ -97,7 +98,7 @@
     return {
       start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, budget,
       rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
-      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd,
+      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
       savingNet: (income > 0 ? income - projected - fixedThisMonth : null), recordedNotAdded, incomeFrom
@@ -197,14 +198,68 @@
         '<small>' + money(f.amount) + (f.monthly ? ' · ' + t('plRespPerMonth') : '') + '</small></div>' +
         '<button class="linkbtn planToggle ' + (f.monthly ? 'on' : '') + '" data-fmonthly="' + esc(f.id) + '">' +
         (f.monthly ? '✓ ' : '') + t('plRespMonthly') + '</button>' +
-        '<button class="linkbtn planDel" data-fdel="' + esc(f.id) + '" aria-label="' + t('plRespRemove') + '">✕</button></div>';
+        '<button class="linkbtn planDel" data-fdel="' + esc(f.id) + '" aria-label="' + t('plRespRemove') + '">✕</button>' +
+        paidLine(f, r) + '</div>';
     }
     html += '<div class="planAdd"><input id="plFName" class="inp" placeholder="' + t('plRespName') + '">' +
       '<input id="plFAmt" class="inp" inputmode="decimal" placeholder="' + t('plRespAmount') + '">' +
       '<button class="btn sm" id="plFAdd">' + t('plRespAdd') + '</button></div>' +
+      '<div class="accNote">' + t('plPendingNote') + '</div>' +
       '<label class="planCheck"><input type="checkbox" id="plFMonthly" checked> ' + t('plRespMonthly') + '</label>' +
       '</div>';
     return html;
+  }
+
+  /* ---------- has this commitment been paid, according to his own entries ----------
+     The commitment's own words against the entry's words; the amount only breaks a tie it did not create.
+     When nothing clearly matches he picks the entry once, and the pick is remembered for that month. */
+  function paidState(item, r) {
+    const mk = r.start.slice(0, 7);
+    const picked = (item.picked || {})[mk];
+    if (picked) {
+      const e = r.outsAll.find(x => x.id === picked);
+      if (e) return { state: 'paid', entry: e, picked: true };
+    }
+    const key = String(item.matchKey || item.name || '').trim().toLowerCase();
+    if (!key) return { state: 'pending' };
+    const words = key.split(/\s+/).filter(w => w.length > 2);
+    const hits = r.outsAll.filter(e => {
+      const n = String(e.note || '').toLowerCase();
+      return n && (n.indexOf(key) > -1 || words.some(w => n.indexOf(w) > -1));
+    });
+    if (hits.length === 1) return { state: 'paid', entry: hits[0] };
+    if (hits.length > 1) {
+      const same = hits.filter(e => Math.abs((Number(e.amount) || 0) - (Number(item.amount) || 0)) < 0.5);
+      if (same.length === 1) return { state: 'paid', entry: same[0] };
+      return { state: 'ambiguous', options: hits };
+    }
+    return { state: 'pending' };
+  }
+
+  function paidLine(item, r) {
+    const st = paidState(item, r);
+    if (st.state === 'paid') {
+      return '<div class="planPaid ok">' + t('plPaidOn') + ' ' + st.entry.date + ' · ' + money(st.entry.amount) +
+        (st.picked ? ' · ' + t('plPicked') : '') + '</div>';
+    }
+    if (st.state === 'ambiguous') {
+      return '<div class="planPaid amb">' + t('plAmbiguous') + ' ' + st.options.length + ' · ' + t('plChooseEntry') + '</div>' +
+        '<select class="inp planPick" data-pick-for="' + esc(item.id) + '"><option value="">' + t('plChooseEntry') + '</option>' +
+        st.options.map(e => '<option value="' + esc(e.id) + '">' + esc((e.note || '') + ' · ' + money(e.amount) + ' · ' + e.date) + '</option>').join('') +
+        '</select>';
+    }
+    return '<div class="planPaid pend">' + t('plPending') + '</div>';
+  }
+
+  /* what is committed but has no entry yet: owed, and said plainly so it is never silently set aside */
+  function pendingTotal(r) {
+    let owed = 0, n = 0;
+    for (const f of r.fixed) {
+      if (!(f.monthly || f.mk === r.start.slice(0, 7))) continue;
+      if (paidState(f, r).state === 'paid') continue;
+      owed += Number(f.amount) || 0; n++;
+    }
+    return { owed, n };
   }
 
   function ledgerCard(r) {
@@ -229,6 +284,8 @@
     if (r.savings !== null && r.enough && r.isNow) {
       html += line(t('plLdPace'), money(r.savings - r.fixedThisMonth), '', (r.savings - r.fixedThisMonth) < 0 ? 'up' : 'down');
     }
+    const pend = pendingTotal(r);
+    if (pend.owed > 0) html += '<div class="accNote">' + t('plOwed') + ' ' + money(pend.owed) + ' (' + pend.n + ') · ' + t('plOwedNote') + '</div>';
     if (r.incomeSrc === 'none') html += '<div class="accNote">' + t('plIncomeNone') + '</div>';
     html += '<div class="accNote">' + t('plLdNote') + '</div></div>';
     return html;
@@ -599,6 +656,21 @@
       const fixed = (window.UI.state.plan.fixed || []).map(f => f.id === b.dataset.fmonthly ? Object.assign({}, f, { monthly: !f.monthly }) : f);
       await saveSettings({ fixed });
       window.UI.state.plan = await settings();
+      await window.UI.refresh();
+    }));
+    document.querySelectorAll('[data-pick-for]').forEach(sel => sel.addEventListener('change', async () => {
+      const id = sel.dataset.pickFor, entryId = sel.value;
+      if (!entryId) return;
+      const mk = r.start.slice(0, 7);
+      const fixed = (window.UI.state.plan.fixed || []).map(f => {
+        if (f.id !== id) return f;
+        const picked = Object.assign({}, f.picked || {});
+        picked[mk] = entryId;
+        return Object.assign({}, f, { picked });
+      });
+      await saveSettings({ fixed });
+      window.UI.state.plan = await settings();
+      window.UI.toast(t('plPickedSaved'));
       await window.UI.refresh();
     }));
     document.querySelectorAll('[data-fdel]').forEach(b => b.addEventListener('click', async () => {

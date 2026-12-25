@@ -352,3 +352,9 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .planBack{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:6px 2px;min-width:0}
 .planBack .arw{display:inline-block;font-size:16px;line-height:1}
 [dir="rtl"] .planBack .arw{transform:scaleX(-1)}
+
+.planResp .planPaid{flex:1 0 100%;font-size:12.5px;margin-top:2px}
+.planPaid.ok{color:var(--accent)}
+.planPaid.pend{color:var(--muted)}
+.planPaid.amb{color:#8a5a00}
+.planResp .planPick{margin:4px 0 0;flex:1 0 100%;padding:7px;font-size:13px;min-width:0}
