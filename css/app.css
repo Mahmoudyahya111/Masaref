@@ -326,3 +326,23 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .planSalRow small{font-size:12px;color:var(--muted);white-space:nowrap}
 .planSalRow.planExpected{opacity:.75}
 .planSalRow.planExpected small{color:#8a5a00}
+
+/* the planner must never push the page sideways: a long row wraps instead of widening the card */
+html,body{max-width:100%;overflow-x:hidden}
+.view,#app{min-width:0;max-width:100%}
+.card,.planCard{min-width:0;max-width:100%}
+.planBig b,.planBig span,.planStep,.planStored,.planThin,.accNote,.planConvert,.planResult{overflow-wrap:anywhere;word-break:break-word}
+.planLedger{flex-wrap:wrap}
+.planLedger span{min-width:0;flex:1 1 auto}
+.planLedger b{flex:0 0 auto}
+.planSalRow{display:grid;grid-template-columns:1fr auto;grid-column-gap:10px;row-gap:2px;align-items:baseline}
+.planSalRow span{grid-column:1;min-width:0;overflow-wrap:anywhere}
+.planSalRow b{grid-column:2;justify-self:end;white-space:nowrap}
+.planSalRow small{grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.planResp{flex-wrap:wrap}
+.planRespMain{flex:1 1 120px;min-width:0}
+.planToggle{flex:0 0 auto}
+.planAdd .inp{flex:1 1 120px;min-width:0}
+.planAdd select.inp{flex:0 1 110px;min-width:80px}
+.planCatTop{flex-wrap:wrap}
+.planCatTop span,.planCatTop b{min-width:0;overflow-wrap:anywhere}
