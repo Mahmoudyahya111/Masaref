@@ -64,6 +64,9 @@
     const upto = td < end ? td : end;                    // a future-dated entry is not spending yet
     const inRange = (e, a, b) => (e.date || '') >= a && (e.date || '') <= b;
     const outsAll = expenses.filter(e => isOut(e) && inRange(e, start, end));   // whole period, for matching
+    /* a commitment paid by a transfer between his own pots still left his account: it counts as paid for
+       the commitment, and being a transfer it never enters the daily rate or the spending totals */
+    const pool = expenses.filter(e => !isIn(e) && inRange(e, start, end));
     const outs = outsAll.filter(e => (e.date || '') <= upto);
     const ins = expenses.filter(e => isIn(e) && inRange(e, start, upto));
     const spent = sum(outs), incomeIn = sum(ins);
@@ -73,7 +76,7 @@
     const matchedIds = new Set();
     for (const f of fixedList) {
       if (!(f && (f.monthly || f.mk === start.slice(0, 7)))) continue;
-      const st = paidState(f, { outsAll, start, fixed: fixedList });
+      const st = paidState(f, { outsAll: pool, start, fixed: fixedList });
       (st.linked || (st.entry ? [st.entry] : [])).forEach(e => matchedIds.add(e.id));
     }
     const varOuts = outs.filter(e => !matchedIds.has(e.id));
@@ -115,7 +118,7 @@
     return {
       start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, budget,
       rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
-      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, varSpent, matchedIds, rate, matchedCount: matchedIds.size,
+      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, pool, varSpent, matchedIds, rate, matchedCount: matchedIds.size,
       biggest, lumpShare, tooYoung, tooLumpy, canProject,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
@@ -289,7 +292,7 @@
     if (st.state === 'paid') {
       html = '<div class="planPaid ok">' + t('plPaidOn') + ' ' + (st.last ? st.last.date : '') + ' · ' + money(st.paidSum) + '</div>';
     } else if (st.state === 'partial') {
-      html = '<div class="planPaid amb">' + t('plPartPaid') + ' ' + money(st.paidSum) + ' ' + t('plOfWord') + ' ' + money(item.amount) +
+      html = '<div class="planPaid amb">' + t('plPartPaid') + ' ' + money(st.paidSum) + ' ' + t('ofWord') + ' ' + money(item.amount) +
         ' · ' + money(st.remaining) + ' ' + t('plStillLeft') + (st.last ? ' · ' + t('plLastPaid') + ' ' + st.last.date : '') + '</div>';
     } else if (st.state === 'suggest') {
       html = '<div class="planPaid amb">' + t('plIsThisIt') + ' ' + esc(st.entry.note || '') + ' · ' + money(st.entry.amount) + ' · ' + st.entry.date + '</div>' +
@@ -796,10 +799,11 @@
     const fixed = Array.isArray(plan.fixed) ? plan.fixed : [];
     const inP = (e, a, b) => (e.date || '') >= a && (e.date || '') <= b;
     const outsAll = st.expenses.filter(e => isOut(e) && inP(e, start, end));
+    const pool = st.expenses.filter(e => !isIn(e) && inP(e, start, end));
     const matched = new Set();
     for (const f of fixed) {
       if (!(f && (f.monthly || f.mk === start.slice(0, 7)))) continue;
-      const stt = paidState(f, { outsAll, start, fixed });
+      const stt = paidState(f, { outsAll: pool, start, fixed });
       (stt.linked || (stt.entry ? [stt.entry] : [])).forEach(e => matched.add(e.id));
     }
     const outs = outsAll.filter(e => (e.date || '') <= upto);
