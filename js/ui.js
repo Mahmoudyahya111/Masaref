@@ -671,6 +671,7 @@
 
     /* ---------- refunds: which expense is this money coming back from ---------- */
     refundChoice = exp && exp.refundOf ? exp.refundOf : null;
+    if (exp && exp.refundAmount != null && $('#refundAmt')) $('#refundAmt').value = String(exp.refundAmount);
     const refundOf = () => refundChoice;
     const refundListEl = $('#refundList');
     const refundAmtEl = $('#refundAmt');
@@ -885,7 +886,8 @@
       const refAmt = parseAmount(($('#refundAmt') || {}).value) || amt;
       const target = refundChoice ? state.expenses.find(x => x.id === refundChoice) : null;
       row.refundOf = refundChoice || null;
-      row.refundAmount = refundChoice ? Math.min(refAmt, (target && target.amount) || refAmt) : null;
+      /* never more than came back, and never more than the expense cost */
+      row.refundAmount = refundChoice ? Math.min(refAmt, amt, (target && target.amount) || refAmt) : null;
     }
     let saved;
     if (editing) {

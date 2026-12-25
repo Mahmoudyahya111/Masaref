@@ -350,3 +350,8 @@ the button pending again. Undo: revert this commit.
 v99 fixed the out-of-scope refund variable but its own patch shipped without the button reset. The save path now runs
 inside try/finally and puts the button back to "Save" whatever happens, so no error can leave it on "Saving...".
 Undo: revert this commit.
+
+## v101 - a refund can never net off more than it was, and the field remembers (25 Dec 2026)
+Editing a saved refund showed an empty "Refunded amount" field, and a typed amount larger than the refund itself was
+accepted (600 netted off a 500 refund). The field now fills from the saved entry, and the saved amount is the smallest
+of what he typed, the refund entry's own amount, and the expense's cost. Undo: revert this commit.
