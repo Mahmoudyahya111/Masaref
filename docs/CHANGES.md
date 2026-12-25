@@ -252,3 +252,7 @@ linked to that entry, so it reads paid on its date and the same category matches
 filled from storage when the sheet opens, so it never shows off for a commitment that exists. Switched off, he is
 asked first, in plain words, and only the commitment goes away: the entry is never changed or deleted.
 The "Add" form stays for a commitment he owes and has not recorded yet. Undo: revert this commit.
+
+## v84 - the spread line no longer says EGP twice (25 Dec 2026)
+The money formatter already prints the currency, so the sentence now reads "One-time payments EGP 300 spread over 39
+days = EGP 7.69 a day" instead of "EGP EGP 300". Undo: revert.
