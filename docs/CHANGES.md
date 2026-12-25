@@ -228,3 +228,10 @@ chip in the commitment's entry list, so months of existing records do not have t
 counts in the month, in the period total and in the period's spending, and stays out of the daily rate, the daily
 allowance and the today and week rows. The per-category switch ("counts in the daily rhythm", on by default) does the
 same for a whole category. The card names what is outside the daily figure and how much it accounts for. Undo: revert.
+
+## v78 - a one-time payment is spread over the period, not excluded (25 Dec 2026)
+His rule, and it supersedes v77 for one-time payments: the amount is divided by the number of days in the period and
+added to every day's allowance (300 over 39 days = 7.69 a day), so the day of the purchase is not punished and the
+money is still counted once in the period total. A payment made part-way through still spreads over the whole period.
+The card says it in one line. Categories switched off keep the v77 rule (out of the daily figure, still in the
+period). Commitments keep their own rule. Undo: revert this commit.

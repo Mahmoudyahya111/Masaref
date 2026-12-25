@@ -243,12 +243,17 @@
     // today's bar: the daily amount plus whatever earlier days left unspent, less any overspend
     const daysBefore = todayCounted ? Math.max(0, ddiff(sp.start, today)) : 0;
     const spentBefore = daysBefore > 0 ? sumIn(sp.start, dadd(today, -1)) : 0;
-    const carry = daysBefore * sp.daily - spentBefore;
+    const carry = daysBefore * dayAllow - spentBefore;
     /* when he is already over the period's plan, a per-day allowance of zero with a huge deduction under it
        is not something a person can act on. Say the fact instead: how far over, and what a day costs from here. */
-    const overPlan = Math.max(0, spent - sp.daily * Math.max(1, elapsed));
+    /* a one-time payment is spread over the whole period and added to every day's allowance: the day he bought
+       it is not punished, and the money is still counted once in the period total. */
+    const onceSpent = outs.filter(e => e.once && e.date >= sp.start && e.date <= sp.end).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const dailySpread = sp.days > 0 ? onceSpent / sp.days : 0;
+    const dayAllow = sp.daily + dailySpread;
+    const overPlan = Math.max(0, spent - dayAllow * Math.max(1, elapsed));
     const perDayToRecover = daysLeft > 0 ? Math.max(0, (total - spent) / daysLeft) : 0;
-    const availableToday = overPlan > 0 ? 0 : Math.max(0, Math.min(sp.daily + carry, Math.max(0, total - spentBefore)));
+    const availableToday = overPlan > 0 ? 0 : Math.max(0, Math.min(dayAllow + carry, Math.max(0, total - spentBefore)));
 
     // this week = the current calendar week intersected with the budget window
     const d = new Date(today + 'T12:00:00');
@@ -258,12 +263,14 @@
     const wFrom = wsStr > sp.start ? wsStr : sp.start;
     const wTo = weStr < sp.end ? weStr : sp.end;
     const weekInWindow = wFrom <= wTo;
-    const wAllow = weekInWindow ? sp.daily * (ddiff(wFrom, wTo) + 1) : 0;
+    const wAllow = weekInWindow ? dayAllow * (ddiff(wFrom, wTo) + 1) : 0;
     const wSpent = weekInWindow ? sumIn(wFrom, (today < wTo ? today : wTo)) : 0;
     /* if the week window is the whole elapsed period, the row would only repeat the spent row above it */
     const weekIsWhole = weekInWindow && wFrom <= sp.start && wTo >= (today < sp.end ? today : sp.end);
 
-    return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(sp.daily) + '</h3>' +
+    return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(dayAllow) + '</h3>' +
+      (dailySpread > 0 ? '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' +
+        t('plSpreadNote').replace('{x}', money(onceSpent)).replace('{d}', sp.days).replace('{y}', money(dailySpread)) + '</div>' : '') +
       '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' + t('derivedHint') + '</div>' +
       '<div class="progress" style="text-align:start;margin-bottom:4px;font-size:12.5px">' +
         t('countingFrom') + ' ' + bfmt(sp.start) + ' → ' + bfmt(sp.end) + ' · ' + sp.days + ' ' + t('daysWord') + '</div>' +
@@ -271,7 +278,7 @@
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
       (vs && vs.matchedCount && spentAll > spent ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(spentAll - spent)) + '</div>' : '') +
-      (vs && vs.rhythmSpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(vs.rhythmSpent)) + '</div>' : '') +
+      (vs && vs.rhythmSpent - onceSpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(vs.rhythmSpent - onceSpent)) + '</div>' : '') +
       (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
       row(t('todayBudget'), !todayCounted
         ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'
