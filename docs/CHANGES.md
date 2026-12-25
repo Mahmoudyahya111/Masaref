@@ -1,5 +1,25 @@
 # Changes
 
+## 2026-12-25 - a new build actually reaches the phone (build marker v33)
+
+Found while pressing the planner live: the page said `v32`, loaded `js/planner.js` (new) and still ran the
+old `js/ui.js`, so the planner card did not appear. GitHub Pages sends `max-age=600` on the HTML and the
+scripts, and two things trusted it:
+
+- `sw.js` install precached `FILES` with an ordinary fetch, so a file the browser already held was copied
+  into the new build's cache - new build, last build's script.
+- the build check in `js/main.js` (and the reload in `sw.js` activate) replaced the URL with the same
+  address, so the browser answered from its HTTP cache and the same old page came back.
+
+**Now:** the precache requests go out with `cache: 'reload'`; both reloads add a timestamp parameter so the
+address the browser is asked for is one it has never cached; and the build check reloads at most twice
+(`r=1`, `r=2`) so a half-finished deploy can never turn into a reload loop.
+
+**Undo:** in `sw.js` restore `c.addAll(FILES)` and drop the `u.searchParams.set('t', ...)` line; in
+`js/main.js` restore the two-line `u.searchParams.set('v', j.build); location.replace(u.href);`.
+
+**Not touched:** no stored entry, no setting.
+
 ## 2026-12-25 - a budget planner, and what his own daily rate would leave him
 
 His words: "want to budget planner to count spendings etc also let me know according to daily spendature how much would i save",

@@ -47,8 +47,12 @@
           const j = await r.json();
           if (j && j.build && j.build !== mine) {
             const u = new URL(location.href);
+            const tries = Number(u.searchParams.get('r') || 0);
+            if (tries >= 2) return;            // two goes only: never a reload loop if a deploy is half out
             u.searchParams.set('v', j.build);
-            location.replace(u.href);          // fresh HTML from the network, once
+            u.searchParams.set('r', String(tries + 1));
+            u.searchParams.set('t', String(Date.now()));   // a URL the HTTP cache cannot answer with the old page
+            location.replace(u.href);          // fresh HTML from the network
           }
         } catch (e) {}
       };

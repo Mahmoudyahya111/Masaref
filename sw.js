@@ -1,5 +1,5 @@
 /* Masareef — offline shell */
-const BUILD = 'v32';
+const BUILD = 'v33';
 const CACHE = 'masareef-' + BUILD;
 const FILES = [
   './', 'index.html', 'css/app.css',
@@ -10,7 +10,11 @@ const FILES = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()).catch(() => {}));
+  // cache: 'reload' so a file the browser already holds (GitHub Pages sends max-age=600) cannot be
+  // precached into the new cache - that is how a new build ends up serving last build's scripts
+  e.waitUntil(caches.open(CACHE)
+    .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()).catch(() => {}));
 });
 
 self.addEventListener('activate', e => {
@@ -26,6 +30,7 @@ self.addEventListener('activate', e => {
           const u = new URL(c.url);
           if (u.searchParams.get('v') !== BUILD) {
             u.searchParams.set('v', BUILD);
+            u.searchParams.set('t', String(Date.now()));  // a URL the HTTP cache cannot answer with the old page
             await c.navigate(u.href);                     // once: the new page already carries ?v=BUILD
           }
         } catch (err) {}
