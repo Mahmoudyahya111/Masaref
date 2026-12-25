@@ -320,3 +320,11 @@ Undo: revert this commit.
 With the saving no longer withheld, the pace line above it still said "a daily rate would mislead: 34%" while the
 rate was printed underneath. It now gives the rate and the same warning sentence as the caveat under the figure.
 Undo: revert this commit.
+
+## v96 - refunds: a Received entry that names the expense it refunds (25 Dec 2026)
+A Received entry in the Refund category now asks "Refund of" and lists his expense entries, newest first, with amount,
+category and date, searchable by amount, category, date or comment. The link carries an amount, so a partial refund is
+the normal case. The refunded expense's cost falls by that amount (fully refunded = not spending), so period spending
+and the plan fall with it; the refund itself never counts as income and never enters the period total. Nothing is
+deleted or rewritten - the refund is its own entry and the link changes the arithmetic. An unlinked refund stays out
+of income and can be attached later. Undo: revert this commit.

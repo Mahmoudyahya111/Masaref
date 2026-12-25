@@ -148,7 +148,8 @@
     const sp = budgetSpan();
     if (!(sp.daily > 0)) return '';
     const today = window.DB.todayStr();
-    const outs = state.expenses.filter(isOut);
+    const netted = window.Planner && window.Planner.netExpenses ? window.Planner.netExpenses(state.expenses) : state.expenses;
+    const outs = netted.filter(isOut);
     /* a payment already counted as one of his commitments must not be counted again as day-to-day spending:
        the same rule the planner applies, so the card and the planner can never tell him two different stories */
     const vs = window.Planner ? window.Planner.varSpentFor(sp.start, sp.end, today) : null;

@@ -48,6 +48,33 @@
   function isOut(e) { const d = e.dir || 'out'; return d !== 'in' && d !== 'move' && (e.cat || '') !== 'transfer'; }
   function isIn(e) { return (e.dir || 'out') === 'in'; }
   const sum = a => a.reduce((x, e) => x + (Number(e.amount) || 0), 0);
+
+  /* ---------- refunds ----------
+     A refund is its own Received entry that names the expense it refunds (and how much of it).
+     The expense's cost falls by that amount; the refund never counts as income and never enters the period
+     total. Nothing is deleted or rewritten - only the arithmetic of the expense it points at changes. */
+  function isRefund(e) {
+    return !!e && ((e.dir || 'out') === 'in') && (e.cat === 'refund' || !!e.refundOf);
+  }
+  function refundSums(list) {
+    const m = {};
+    for (const e of (list || [])) {
+      if (!isRefund(e) || !e.refundOf) continue;
+      const v = Number(e.refundAmount != null ? e.refundAmount : e.amount) || 0;
+      m[e.refundOf] = (m[e.refundOf] || 0) + v;
+    }
+    return m;
+  }
+  /* the list with each expense's cost reduced by what was refunded, so every sum in the app is the net cost */
+  function netExpenses(list) {
+    const m = refundSums(list);
+    return (list || []).map(e => {
+      const back = m[e.id];
+      if (!back) return e;
+      const net = Math.max(0, Math.round(((Number(e.amount) || 0) - back) * 100) / 100);
+      return Object.assign({}, e, { amount: net, refundedBack: back, refundedFull: net <= 0.005 });
+    });
+  }
   /* what belongs to the daily rhythm: an ordinary entry in a category he left switched on.
      A one-time payment, or a category he switched off, still counts in the period - never in the daily figure. */
   function inRhythm(e) {
@@ -63,7 +90,8 @@
     return [...m.entries()].map(([id, total]) => ({ id, total, cat: window.DB.catById(cats, id) })).sort((a, b) => b.total - a.total);
   }
   /* ---------- the arithmetic ---------- */
-  function compute(expenses, cats, per, plan) {
+  function compute(expensesRaw, cats, per, plan) {
+    const expenses = netExpenses(expensesRaw);
     const td = todayStr();
     const start = per.start, end = per.end, days = Math.max(1, per.days);
     const notStarted = td < start;
@@ -78,7 +106,7 @@
        the commitment, and being a transfer it never enters the daily rate or the spending totals */
     const pool = expenses.filter(e => !isIn(e) && inRange(e, start, end));
     const outs = outsAll.filter(e => (e.date || '') <= upto);
-    const ins = expenses.filter(e => isIn(e) && inRange(e, start, upto));
+    const ins = expenses.filter(e => isIn(e) && !isRefund(e) && inRange(e, start, upto));
     const spent = sum(outs), incomeIn = sum(ins);
     /* a payment matched to a fixed commitment is a monthly cost, already counted once as a commitment:
        it must not enter the daily rate and must not be projected forward */
@@ -979,11 +1007,12 @@
   /* what the daily budget card needs: variable spending only, and whether a rate can be trusted */
   function varSpentFor(start, end, upto) {
     const st = window.UI.state;
+    const netted = netExpenses(st.expenses);
     const plan = st.plan || { monthly: 0, income: 0, cats: {}, fixed: [] };
     const fixed = Array.isArray(plan.fixed) ? plan.fixed : [];
     const inP = (e, a, b) => (e.date || '') >= a && (e.date || '') <= b;
-    const outsAll = st.expenses.filter(e => isOut(e) && inP(e, start, end));
-    const pool = st.expenses.filter(e => !isIn(e) && inP(e, start, end));
+    const outsAll = netted.filter(e => isOut(e) && inP(e, start, end));
+    const pool = netted.filter(e => !isIn(e) && inP(e, start, end));
     const matched = new Set();
     for (const f of fixed) {
       if (!(f && (f.monthly || f.mk === start.slice(0, 7)))) continue;
@@ -999,5 +1028,5 @@
     return { varSpent, rhythmSpent, rhythmIds: rhythmOut.map(e => e.id), matchedIds: [...matched], matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0) };
   }
 
-  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, inRhythm, open, render, suggestion , debug: () => { const st = window.UI.state; const r = compute(st.expenses, st.cats, periodOf(), st.plan); return { spent: r.spent, varSpent: r.varSpent, matched: [...r.matchedIds], rate: r.rate, fixed: (st.plan.fixed || []).map(f => f.name + ':' + f.monthly), cats: (window.UI.state.cats || []).length }; }};
+  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, inRhythm, isRefund, refundSums, netExpenses, open, render, suggestion , debug: () => { const st = window.UI.state; const r = compute(st.expenses, st.cats, periodOf(), st.plan); return { spent: r.spent, varSpent: r.varSpent, matched: [...r.matchedIds], rate: r.rate, fixed: (st.plan.fixed || []).map(f => f.name + ':' + f.monthly), cats: (window.UI.state.cats || []).length }; }};
 })();
