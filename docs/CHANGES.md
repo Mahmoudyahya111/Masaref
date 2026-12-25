@@ -307,3 +307,11 @@ finds it: pressed on v91 with exactly that entry, the planner reads "Found the s
 To make a case like his diagnosable from the screen instead of by guesswork: when no income is found, the card now
 names the nearest income entry it did see and says it is outside the period. Settings now prints the app version, so
 "which build are you on" is answerable from his phone. Undo: revert this commit.
+
+## v94 - the saving is never withheld (25 Dec 2026)
+He has now been shown "too early to project" twice for two different reasons, which from where he sits is the feature
+not working. The figure is always shown, with the warning beside it as a readable line: "Worked out from 7 of 39 days
+at EGP X a day" and, when one payment dominates, "One payment of EGP 1,200 is 34% of what you have spent, so treat
+this as rough" - plus a second labelled projection with that payment left out, so he can see which he believes.
+The only case without a figure is a period with no day-to-day spending to rate at all, and no income to save from.
+Undo: revert this commit.

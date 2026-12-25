@@ -100,7 +100,8 @@
     const tooLumpy = isNow && lumpShare >= 0.3;
     /* a short window is a caveat, not a reason to hide the number he asked for. We withhold only when a single
        payment dominates the spending (a rate would be fiction) - and, separately, when there is no income at all. */
-    const canProject = !ended && !notStarted && !tooLumpy && varSpent > 0;
+    /* never hide the figure: the caveat travels with it instead (v94) */
+    const canProject = !ended && !notStarted && varSpent > 0;
     const projected = canProject ? spent + rate * daysLeft : spent;
     /* what he records is the truth: a salary entry in the period is the income the projection uses.
        If none is inside it, the salary received just before it funds it - the most recent one, and only
@@ -126,6 +127,11 @@
     const recordedNotAdded = 0;
     const budget = plan.monthly || 0;
     const savings = (income > 0 && canProject) ? income - projected : null;
+    /* the same projection with the one big payment left out, so he can see which he believes */
+    const varNoLump = biggest ? Math.max(0, varSpent - (Number(biggest.amount) || 0)) : varSpent;
+    const rateNoLump = elapsed > 0 ? varNoLump / elapsed : 0;
+    const projectedNoLump = canProject ? spent + rateNoLump * daysLeft : spent;
+    const savingsNoLump = (income > 0 && canProject) ? income - projectedNoLump : null;
     const savingsAtBudget = (income > 0 && budget > 0) ? income - budget : null;
     const enough = spent > 0 && outs.length >= 5 && elapsed >= 5;
     const catRows = byCat(outs, cats);
@@ -141,7 +147,7 @@
     const lastSpent = expenses.filter(e => isOut(e) && inRange(e, prevStart, prevEnd)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     return {
       start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, nearIncome, budget,
-      rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
+      rate, projected, savings, savingsNoLump, projectedNoLump, rateNoLump, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
       fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, pool, varSpent, rhythmSpent, matchedIds, rate, matchedCount: matchedIds.size,
       biggest, lumpShare, tooYoung, tooLumpy, canProject,
       canSpend: income > 0 ? income - fixedThisMonth : null,
@@ -215,8 +221,9 @@
         (r.nearIncome ? ' ' + t('plIncomeNearest').replace('{x}', money(r.nearIncome.amount)).replace('{d}', r.nearIncome.date) : '') + '</div>';
     }
     if (r.savings === null && r.isNow) {
-      return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooEarly') + '</span>') +
-        '<div class="accNote">' + guardText(r) + '</div>';
+      /* the only case with no figure at all is a period with no day-to-day spending to rate */
+      return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooLittleShort') + '</span>') +
+        '<div class="accNote">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
     }
     if (!r.enough) {
       return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooLittleShort') + '</span>') +
@@ -233,7 +240,9 @@
         (r.unpaidFixed > 0 && r.savings !== null ? ' · ' + t('plBeforeUnpaid') + ' ' + money(r.savings) : '') +
         (r.unpaidFixed > 0 ? ' · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) : '') +
         (r.isPast ? ' · ' + t('plPastShort') : '') + '</div>' +
-        (youngCaveat(r) ? '<div class="accNote">' + youngCaveat(r) + '</div>' : '');
+        (youngCaveat(r) ? '<div class="accNote">' + youngCaveat(r) + '</div>' : '') +
+        '<div class="accNote">' + caveatText(r) + '</div>' +
+        (noLumpLine(r) ? '<div class="accNote">' + noLumpLine(r) + '</div>' : '');
   }
 
   /* ---------- the responsibilities he types in, and the subtraction ---------- */
@@ -463,6 +472,20 @@
   /* shown with the figure when the only caveat is a young period */
   function youngCaveat(r) {
     return r.tooYoung ? t('plYoungCaveat').replace('{d}', r.elapsed).replace('{n}', r.days) : '';
+  }
+
+  /* the warning that travels with the number, always, instead of hiding the number */
+  function caveatText(r) {
+    const parts = [];
+    parts.push(t('plCaveatRate').replace('{d}', r.elapsed).replace('{n}', r.days).replace('{y}', money(r.rate)));
+    if (r.tooLumpy && r.biggest) {
+      parts.push(t('plCaveatLump').replace('{x}', money(r.biggest.amount)).replace('{p}', Math.round(r.lumpShare * 100)));
+    }
+    return parts.join(' · ');
+  }
+  function noLumpLine(r) {
+    if (!r.tooLumpy || r.savingsNoLump === null) return '';
+    return t('plNoLumpLine').replace('{x}', money(r.biggest ? r.biggest.amount : 0)).replace('{y}', money(r.savingsNoLump));
   }
 
   function ledgerCard(r) {
@@ -700,14 +723,16 @@
     }
     html += '<div class="planStep">' + t('plProjected') + ' <b>' + money(r.projected) + '</b></div>';
 
-    if (!r.canProject && r.isNow) {
-      html += '<div class="planThin">' + guardText(r) + '</div>';
+    if (r.savings === null && r.isNow) {
+      html += '<div class="planThin">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
     } else if (!r.enough) {
       html += '<div class="planThin">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
     } else if (r.savingNet !== null) {
       html += '<div class="planResult"><span>' + t('plSaved') + '</span><b class="' + (r.savingNet >= 0 ? 'down' : 'up') + '">' +
         money(r.savingNet) + '</b><small>' + t('plSavedPct') + ' ' + money(r.income) + '</small></div>';
       if (youngCaveat(r)) html += '<div class="accNote">' + youngCaveat(r) + '</div>';
+      html += '<div class="accNote">' + caveatText(r) + '</div>';
+      if (noLumpLine(r)) html += '<div class="accNote">' + noLumpLine(r) + '</div>';
     }
     if (r.unpaidFixed > 0 && r.savings !== null) {
       html += '<div class="planStep">' + t('plBeforeUnpaid') + ': <b>' + money(r.savings) + '</b> · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) + '</div>';
