@@ -88,7 +88,8 @@
       rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: sp.outs.length,
       fixed, fixedMonthly, fixedThisMonth, lastSpent,
       canSpend: income > 0 ? income - fixedThisMonth : null,
-      savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null
+      savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
+      savingNet: (income > 0 ? income - projected - fixedThisMonth : null)
     };
   }
 
@@ -113,7 +114,8 @@
     }
     if (r.spent > 0) {
       if (r.savings !== null && r.enough) {
-        body += '<div class="planSave">💰 ' + t('plSaved') + ' <b>' + money(r.savings) + '</b> ' + t('plSavedPct') + ' ' + money(r.income) + '</div>';
+        body += '<div class="planSave">💰 ' + t('plSaved') + ' <b>' + money(r.savingNet) + '</b> ' + t('plSavedPct') + ' ' + money(r.income) +
+          (r.fixedThisMonth > 0 ? ' · ' + t('plMinusFixed') + ' ' + money(r.fixedThisMonth) : '') + '</div>';
       } else if (r.incomeSrc === 'none') {
         body += '<div class="accNote">' + t('plIncomeNone') + '</div>';
       } else if (!r.enough) {
@@ -145,7 +147,7 @@
       return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooLittleShort') + '</span>') +
         '<div class="accNote">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
     }
-    const save = r.isPast ? (r.income - r.spent) : r.savings;
+    const save = r.isPast ? (r.income - r.spent - r.fixedThisMonth) : r.savingNet;
     const sign = save >= 0 ? '' : '-';
     return row(t('plSaveNow'),
         '<b class="nw ' + (save >= 0 ? 'down' : 'up') + '">' + sign + money(Math.abs(save)) + '</b>' +
@@ -153,6 +155,7 @@
       '<div class="accNote">' + t('plRatePre') + ' ' + money(r.spent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' +
         t('plDaysWord') + ' = ' + money(r.rate) + ' ' + t('plPerDayIs') +
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
+        (r.fixedThisMonth > 0 ? ' · ' + t('plMinusFixed') + ' ' + money(r.fixedThisMonth) : '') +
         (r.isPast ? ' · ' + t('plPastShort') : '') + '</div>';
   }
 
@@ -272,6 +275,9 @@
       const pct = r.income > 0 ? Math.round((r.savings / r.income) * 100) : 0;
       html += '<div class="planResult"><span>' + t('plSaved') + '</span><b class="' + (r.savings >= 0 ? 'down' : 'up') + '">' +
         money(r.savings) + '</b><small>' + pct + '% ' + t('plOfIncome') + ' ' + money(r.income) + '</small></div>';
+    }
+    if (r.fixedThisMonth > 0 && r.savings !== null) {
+      html += '<div class="planStep">' + t('plSaveNet') + ': <b>' + money(r.savingNet) + '</b> (' + t('plMinusFixed') + ' ' + money(r.fixedThisMonth) + ')</div>';
     }
     if (r.savingsAtBudget !== null) {
       html += '<div class="planStep">' + t('plAtBudget') + ' ' + money(r.budget) + ' ' + t('plBudgetWord') + ': ' +
