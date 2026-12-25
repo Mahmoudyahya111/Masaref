@@ -69,9 +69,18 @@
     const rate = elapsed > 0 ? spent / elapsed : 0;
     const projected = ended ? spent : spent + rate * daysLeft;
     /* what he records is the truth: a salary entry in the period is the income the projection uses.
-       The amount he can type in the planner is only the fallback for a period with no income entry. */
-    const income = ins.length ? incomeIn : (Number(plan.income) || 0);
-    const incomeSrc = ins.length ? 'recorded' : (Number(plan.income) > 0 ? 'set' : 'none');
+       If none is inside it, the salary received just before it funds it - the most recent one, and only
+       when it falls inside the previous period of the same length, so one salary can never fund two. */
+    let carry = null;
+    if (!ins.length) {
+      const prevStart = dadd(start, -days);
+      const cands = expenses.filter(e => isIn(e) && (e.date || '') < start && (e.date || '') >= prevStart)
+        .sort((a, b) => (a.date < b.date ? 1 : -1));
+      carry = cands[0] || null;
+    }
+    const income = ins.length ? incomeIn : (carry ? (Number(carry.amount) || 0) : (Number(plan.income) || 0));
+    const incomeSrc = ins.length ? 'recorded' : (carry ? 'carry' : (Number(plan.income) > 0 ? 'set' : 'none'));
+    const incomeFrom = carry ? carry.date : '';
     const recordedNotAdded = 0;
     const budget = plan.monthly || 0;
     const savings = income > 0 ? income - projected : null;
@@ -90,7 +99,7 @@
       fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
-      savingNet: (income > 0 ? income - projected - fixedThisMonth : null), recordedNotAdded
+      savingNet: (income > 0 ? income - projected - fixedThisMonth : null), recordedNotAdded, incomeFrom
     };
   }
 
@@ -203,8 +212,10 @@
     const line = (label, value, tagHtml, cls) => '<div class="planStep planLedger"><span>' + label + ' ' + (tagHtml || '') + '</span>' +
       '<b class="' + (cls || '') + '">' + value + '</b></div>';
 
-    html += line(r.incomeSrc === 'set' ? t('plLdIncomeSet') : t('plLdIncome'), r.income > 0 ? money(r.income) : '<span class="budEmpty">' + t('plNotSet') + '</span>',
-      tag(r.incomeSrc === 'recorded' ? t('plTagRecords') : (r.incomeSrc === 'set' ? t('plTagTyped') : ''), r.incomeSrc === 'recorded' ? 'rec' : 'typed'));
+    const incLabel = r.incomeSrc === 'set' ? t('plLdIncomeSet')
+      : (r.incomeSrc === 'carry' ? t('plLdIncomeCarry') + ' ' + r.incomeFrom : t('plLdIncome'));
+    html += line(incLabel, r.income > 0 ? money(r.income) : '<span class="budEmpty">' + t('plNotSet') + '</span>',
+      tag(r.incomeSrc === 'recorded' || r.incomeSrc === 'carry' ? t('plTagRecords') : (r.incomeSrc === 'set' ? t('plTagTyped') : ''), r.incomeSrc === 'set' ? 'typed' : 'rec'));
     if (r.recordedNotAdded > 0) html += '<div class="accNote">' + t('plRecordedNotAdded') + ' (' + money(r.recordedNotAdded) + ')</div>';
     html += line(t('plLdFixed'), money(r.fixedThisMonth), r.fixedThisMonth ? tag(t('plTagTyped'), 'typed') : '', '');
     html += line(t('plLdCanSpend'), money2(r.canSpend), '', 'down');
@@ -407,6 +418,7 @@
   function savingCard(r) {
     let html = '<div class="card"><h3>' + t('plSavingTitle') + '</h3>';
     if (r.incomeSrc === 'recorded') html += '<div class="planStep">' + t('plIncomeRecorded') + ': <b>' + money(r.income) + '</b></div>';
+    else if (r.incomeSrc === 'carry') html += '<div class="planStep">' + t('plIncomeCarry') + ' ' + r.incomeFrom + ': <b>' + money(r.income) + '</b></div>';
     else if (r.incomeSrc === 'set') html += '<div class="planStep">' + t('plIncomeSet') + ': <b>' + money(r.income) + '</b></div>';
     else html += '<div class="planStep">' + t('plIncomeNone') + '</div>';
 
