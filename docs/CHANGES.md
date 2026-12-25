@@ -275,3 +275,9 @@ so the two can never disagree again. Undo: revert this commit.
 ## v87 - the largest-payment line names the category (25 Dec 2026)
 v86 fixed the label inside the planner but the daily budget card has its own copy of the line, so it still printed
 "EGP 1,200 · · 2026-12-22" for an entry with no comment. It now prints the category there too. Undo: revert.
+
+## v88 - the card no longer says "too early" while showing a projection (25 Dec 2026)
+With the saving figure now shown on a young period, the pace line above it still said "too early in the period to
+project a daily rate". It now gives the rate and says how few days it rests on - "Spent EGP 4,133.10 in 6 days =
+EGP 688.85 a day - worked out from 6 of 39 days, early days move this figure a lot" - and keeps the old withheld
+sentence only when one payment dominates the spending. Undo: revert this commit.

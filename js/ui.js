@@ -196,7 +196,14 @@
       const pacePerDay = varSpent / elapsed;
       const tooYoung = elapsed < 7;
       const tooLumpy = vs && vs.lumpShare >= 0.3;
-      if (tooYoung || tooLumpy) {
+      if (tooYoung && !tooLumpy) {
+        /* a young period is a caveat: give the rate and say how few days it rests on, because the saving
+           figure below is worked out from exactly this rate and must not contradict it */
+        paceCls = 'ok';
+        pace = t('plRatePre') + ' ' + money(varSpent) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') +
+          ' = ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) +
+          (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');
+      } else if (tooLumpy) {
         paceCls = 'ok';
         pace = t('plGuardSpent') + ' ' + money(spent) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') +
           (vs && vs.biggest ? ' · ' + t('plGuardBiggest') + ' ' + money(vs.biggest.amount) + ' · ' + entryLabel(vs.biggest) + ' · ' + vs.biggest.date : '') +
