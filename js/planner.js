@@ -263,6 +263,7 @@
     if (fx.busy) html += '<div class="accNote">' + t('plRateFetching') + '</div>';
     else if (fx.err) html += '<div class="accNote up">' + t('plRateFailed') + '</div>';
     else if (fx.rate) html += '<div class="accNote">' + t('plRateFrom') + ' ' + FX_SRC + (fx.at ? ' · ' + fx.at : '') + '</div>';
+    if (!fx.busy) html += '<button class="linkbtn" id="plRateRetry" style="font-size:12.5px">' + t('plRateRetry') + '</button>';
 
     html += '<div class="planConvert" id="plConvert">' + convertLine(amt, ccy, draftRate || storedRate) + '</div>' +
       '<button class="btn sm" id="plIncConfirm" style="margin-top:10px">' + t('plIncomeConfirm') + '</button>';
@@ -478,6 +479,12 @@
     if (incRate && !incRate.value && !fx.rate && !fx.busy && !fx.err) {
       fetchRate().then(() => render());       // fetch once, then show what came back
     }
+    const retry = $('#plRateRetry');
+    if (retry) retry.addEventListener('click', async () => {
+      fx = { rate: 0, at: '', src: '', err: '', busy: false };
+      await fetchRate();
+      render();
+    });
 
     const addF = $('#plFAdd');
     if (addF) addF.addEventListener('click', async () => {
