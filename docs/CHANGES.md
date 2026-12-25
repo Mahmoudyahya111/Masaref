@@ -157,3 +157,9 @@ The service worker's cache name is tied to its own build marker, and that marker
 the rest of the app moved on, so every build after v61 was served from the old cache: the app the browser ran was
 v61 while the site was v64. Fixed by bumping the worker's marker with the build and making navigation requests
 network-first (cache only when offline). Undo: revert this commit; the app returns to cache-first navigation.
+
+## v66 - one build number for the whole app (25 Dec 2026)
+The build marker was bumped in version.json and some files but not in index.html, so the page kept loading
+js/*.js?b=v61 while the site said v64. Every build from v62 to v65 was therefore invisible to any browser that had
+the app cached - including his. `scripts/bump.sh vNN` now sets the marker in index.html (inline marker and every
+asset URL), sw.js and version.json from one number and prints what it set. Undo: revert this commit.
