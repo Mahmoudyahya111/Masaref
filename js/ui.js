@@ -204,10 +204,13 @@
           ' = ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) +
           (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');
       } else if (tooLumpy) {
+        /* same sentence as the caveat under the saving figure: the rate is given, and the warning with it */
         paceCls = 'ok';
-        pace = t('plGuardSpent') + ' ' + money(spent) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') +
-          (vs && vs.biggest ? ' · ' + t('plGuardBiggest') + ' ' + money(vs.biggest.amount) + ' · ' + entryLabel(vs.biggest) + ' · ' + vs.biggest.date : '') +
-          ' · ' + (tooYoung ? t('plGuardEarly') : t('plGuardLumpy') + ' ' + Math.round(vs.lumpShare * 100) + '%') + '.';
+        pace = t('plRatePre') + ' ' + money(varSpent) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') +
+          ' = ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' · ' +
+          (vs && vs.biggest ? t('plCaveatLump').replace('{x}', money(vs.biggest.amount)).replace('{p}', Math.round(vs.lumpShare * 100)) : '') +
+          (tooYoung ? ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) : '') +
+          (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');
       } else if (pacePerDay > 0 && total / pacePerDay <= sp.days) {
         const runDay = Math.ceil(total / pacePerDay);      // day number it runs out
         const runDate = dadd(sp.start, runDay - 1);

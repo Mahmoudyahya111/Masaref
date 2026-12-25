@@ -315,3 +315,8 @@ at EGP X a day" and, when one payment dominates, "One payment of EGP 1,200 is 34
 this as rough" - plus a second labelled projection with that payment left out, so he can see which he believes.
 The only case without a figure is a period with no day-to-day spending to rate at all, and no income to save from.
 Undo: revert this commit.
+
+## v95 - the pace line uses the same words as the caveat (25 Dec 2026)
+With the saving no longer withheld, the pace line above it still said "a daily rate would mislead: 34%" while the
+rate was printed underneath. It now gives the rate and the same warning sentence as the caveat under the figure.
+Undo: revert this commit.
