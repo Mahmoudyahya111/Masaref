@@ -358,3 +358,5 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .planPaid.pend{color:var(--muted)}
 .planPaid.amb{color:#8a5a00}
 .planResp .planPick{margin:4px 0 0;flex:1 0 100%;padding:7px;font-size:13px;min-width:0}
+
+.planAccept{font-size:13px;padding:6px 0;color:var(--accent);font-weight:700}

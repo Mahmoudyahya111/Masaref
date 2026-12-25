@@ -79,7 +79,13 @@
     const varOuts = outs.filter(e => !matchedIds.has(e.id));
     const varSpent = sum(varOuts);
     const rate = elapsed > 0 ? varSpent / elapsed : 0;
-    const projected = ended ? spent : spent + rate * daysLeft;
+    /* do not extrapolate from a period too young to have a rate, or from one lump that dominates it */
+    const biggest = varOuts.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0] || null;
+    const lumpShare = (biggest && varSpent > 0) ? (Number(biggest.amount) || 0) / varSpent : 0;
+    const tooYoung = isNow && elapsed < 7;
+    const tooLumpy = isNow && lumpShare >= 0.3;
+    const canProject = !ended && !notStarted && !tooYoung && !tooLumpy && varSpent > 0;
+    const projected = canProject ? spent + rate * daysLeft : spent;
     /* what he records is the truth: a salary entry in the period is the income the projection uses.
        If none is inside it, the salary received just before it funds it - the most recent one, and only
        when it falls inside the previous period of the same length, so one salary can never fund two. */
@@ -96,7 +102,7 @@
     const incomeFrom = carry ? carry.date : '';
     const recordedNotAdded = 0;
     const budget = plan.monthly || 0;
-    const savings = income > 0 ? income - projected : null;
+    const savings = (income > 0 && canProject) ? income - projected : null;
     const savingsAtBudget = (income > 0 && budget > 0) ? income - budget : null;
     const enough = spent > 0 && outs.length >= 5 && elapsed >= 5;
     const catRows = byCat(outs, cats);
@@ -110,9 +116,10 @@
       start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, budget,
       rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
       fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, varSpent, matchedIds, rate, matchedCount: matchedIds.size,
+      biggest, lumpShare, tooYoung, tooLumpy, canProject,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
-      savingNet: (income > 0 ? income - projected - fixedThisMonth : null), recordedNotAdded, incomeFrom
+      savingNet: (income > 0 && canProject ? income - projected - fixedThisMonth : null), recordedNotAdded, incomeFrom
     };
   }
 
@@ -180,6 +187,10 @@
       return row(t('plSaveNow'), '<span class="budEmpty">' + t('plNoIncomeShort') + '</span>') +
         '<div class="accNote">' + t('plIncomeNone') + '</div>';
     }
+    if (!r.canProject && r.isNow) {
+      return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooEarly') + '</span>') +
+        '<div class="accNote">' + guardText(r) + '</div>';
+    }
     if (!r.enough) {
       return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooLittleShort') + '</span>') +
         '<div class="accNote">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
@@ -244,6 +255,40 @@
       if (same.length === 1) return { state: 'paid', entry: same[0] };
       return { state: 'ambiguous', options: hits };
     }
+    /* nothing named like it: suggest, never decide. One entry in the period whose amount is exactly
+       the commitment's amount, and which no other commitment has claimed, is a strong candidate. */
+    const taken = new Set();
+    for (const f of r.fixed) {
+      if (!f || f.id === item.id) continue;
+      const st2 = paidStateShallow(f, r);
+      if (st2 && st2.state === 'paid' && st2.entry) taken.add(st2.entry.id);
+    }
+    const same = r.outsAll.filter(e => !taken.has(e.id) && Math.abs((Number(e.amount) || 0) - (Number(item.amount) || 0)) < 0.5);
+    if (same.length === 1) return { state: 'suggest', entry: same[0] };
+    return { state: 'pending' };
+  }
+
+  /* the name/description match only, without the amount suggestion - used to see what is already claimed */
+  function paidStateShallow(item, r) {
+    const mk = r.start.slice(0, 7);
+    const picked = (item.picked || {})[mk];
+    if (picked) {
+      const e = r.outsAll.find(x => x.id === picked);
+      if (e) return { state: 'paid', entry: e, picked: true };
+    }
+    const key = String(item.matchKey || item.name || '').trim().toLowerCase();
+    if (!key) return { state: 'pending' };
+    const words = key.split(/\s+/).filter(w => w.length > 2);
+    const hits = r.outsAll.filter(e => {
+      const n = String(e.note || '').toLowerCase();
+      return n && (n.indexOf(key) > -1 || words.some(w => n.indexOf(w) > -1));
+    });
+    if (hits.length === 1) return { state: 'paid', entry: hits[0] };
+    if (hits.length > 1) {
+      const sm = hits.filter(e => Math.abs((Number(e.amount) || 0) - (Number(item.amount) || 0)) < 0.5);
+      if (sm.length === 1) return { state: 'paid', entry: sm[0] };
+      return { state: 'ambiguous', options: hits };
+    }
     return { state: 'pending' };
   }
 
@@ -252,6 +297,10 @@
     if (st.state === 'paid') {
       return '<div class="planPaid ok">' + t('plPaidOn') + ' ' + st.entry.date + ' · ' + money(st.entry.amount) +
         (st.picked ? ' · ' + t('plPicked') : '') + '</div>';
+    }
+    if (st.state === 'suggest') {
+      return '<div class="planPaid amb">' + t('plIsThisIt') + ' ' + esc(st.entry.note || '') + ' · ' + money(st.entry.amount) + ' · ' + st.entry.date +
+        '</div><button class="linkbtn planAccept" data-accept-for="' + esc(item.id) + '" data-accept-entry="' + esc(st.entry.id) + '">' + t('plYesThisOne') + '</button>';
     }
     if (st.state === 'ambiguous') {
       return '<div class="planPaid amb">' + t('plAmbiguous') + ' ' + st.options.length + ' · ' + t('plChooseEntry') + '</div>' +
@@ -267,10 +316,23 @@
     let owed = 0, n = 0;
     for (const f of r.fixed) {
       if (!(f.monthly || f.mk === r.start.slice(0, 7))) continue;
-      if (paidState(f, r).state === 'paid') continue;
+      const stf = paidState(f, r);
+      if (stf.state === 'paid') continue;
       owed += Number(f.amount) || 0; n++;
     }
     return { owed, n };
+  }
+
+  /* what to say instead of a projection: the facts, and why a rate would mislead */
+  function guardText(r) {
+    const parts = [];
+    parts.push(t('plGuardSpent') + ' ' + money(r.spent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord'));
+    if (r.biggest) {
+      parts.push(t('plGuardBiggest') + ' ' + money(r.biggest.amount) + ' · ' + (r.biggest.note || '') + ' · ' + r.biggest.date);
+    }
+    if (r.tooYoung) parts.push(t('plGuardEarly'));
+    else if (r.tooLumpy) parts.push(t('plGuardLumpy') + ' ' + Math.round(r.lumpShare * 100) + '%');
+    return parts.join(' · ');
   }
 
   function ledgerCard(r) {
@@ -294,6 +356,8 @@
     }
     if (r.savings !== null && r.enough && r.isNow) {
       html += line(t('plLdPace'), money(r.savings - r.fixedThisMonth), '', (r.savings - r.fixedThisMonth) < 0 ? 'up' : 'down');
+    } else if (r.isNow && !r.canProject && r.spent > 0) {
+      html += '<div class="accNote">' + guardText(r) + '</div>';
     }
     const pend = pendingTotal(r);
     if (pend.owed > 0) html += '<div class="accNote">' + t('plOwed') + ' ' + money(pend.owed) + ' (' + pend.n + ') · ' + t('plOwedNote') + '</div>';
@@ -504,7 +568,9 @@
     }
     html += '<div class="planStep">' + t('plProjected') + ' <b>' + money(r.projected) + '</b></div>';
 
-    if (!r.enough) {
+    if (!r.canProject && r.isNow) {
+      html += '<div class="planThin">' + guardText(r) + '</div>';
+    } else if (!r.enough) {
       html += '<div class="planThin">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
     } else if (r.savings !== null) {
       const pct = r.income > 0 ? Math.round((r.savings / r.income) * 100) : 0;
@@ -668,6 +734,20 @@
       const fixed = (window.UI.state.plan.fixed || []).map(f => f.id === b.dataset.fmonthly ? Object.assign({}, f, { monthly: !f.monthly }) : f);
       await saveSettings({ fixed });
       window.UI.state.plan = await settings();
+      await window.UI.refresh();
+    }));
+    document.querySelectorAll('[data-accept-for]').forEach(btn => btn.addEventListener('click', async () => {
+      const id = btn.dataset.acceptFor, entryId = btn.dataset.acceptEntry;
+      const mk = r.start.slice(0, 7);
+      const fixed = (window.UI.state.plan.fixed || []).map(f => {
+        if (f.id !== id) return f;
+        const picked = Object.assign({}, f.picked || {});
+        picked[mk] = entryId;
+        return Object.assign({}, f, { picked });
+      });
+      await saveSettings({ fixed });
+      window.UI.state.plan = await settings();
+      window.UI.toast(t('plPickedSaved'));
       await window.UI.refresh();
     }));
     document.querySelectorAll('[data-pick-for]').forEach(sel => sel.addEventListener('change', async () => {
