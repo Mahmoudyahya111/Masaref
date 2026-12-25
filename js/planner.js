@@ -198,12 +198,12 @@
   }
 
   function ledgerCard(r) {
-    const money2 = n => (n == null ? '—' : money(n));
+    const money2 = n => (n == null ? '<span class="budEmpty">' + t('plNotSet') + '</span>' : money(n));
     let html = '<div class="card"><h3>' + t('plLedgerTitle') + '</h3>';
     const line = (label, value, tagHtml, cls) => '<div class="planStep planLedger"><span>' + label + ' ' + (tagHtml || '') + '</span>' +
       '<b class="' + (cls || '') + '">' + value + '</b></div>';
 
-    html += line(r.incomeSrc === 'set' ? t('plLdIncomeSet') : t('plLdIncome'), r.income > 0 ? money(r.income) : '—',
+    html += line(r.incomeSrc === 'set' ? t('plLdIncomeSet') : t('plLdIncome'), r.income > 0 ? money(r.income) : '<span class="budEmpty">' + t('plNotSet') + '</span>',
       tag(r.incomeSrc === 'recorded' ? t('plTagRecords') : (r.incomeSrc === 'set' ? t('plTagTyped') : ''), r.incomeSrc === 'recorded' ? 'rec' : 'typed'));
     if (r.recordedNotAdded > 0) html += '<div class="accNote">' + t('plRecordedNotAdded') + ' (' + money(r.recordedNotAdded) + ')</div>';
     html += line(t('plLdFixed'), money(r.fixedThisMonth), r.fixedThisMonth ? tag(t('plTagTyped'), 'typed') : '', '');
@@ -217,7 +217,7 @@
     if (r.savings !== null && r.enough && r.isNow) {
       html += line(t('plLdPace'), money(r.savings - r.fixedThisMonth), '', (r.savings - r.fixedThisMonth) < 0 ? 'up' : 'down');
     }
-    if (r.incomeSrc === 'none') html += '<div class="accNote up">' + t('plIncomeNone') + '</div>';
+    if (r.incomeSrc === 'none') html += '<div class="accNote">' + t('plIncomeNone') + '</div>';
     html += '<div class="accNote">' + t('plLdNote') + '</div></div>';
     return html;
   }
@@ -270,7 +270,7 @@
     } else if (r.incomeSrc === 'set') {
       html += '<div class="planStored">' + t('plNoIncomeEntry') + ' ' + money(r.income) + '</div>';
     } else {
-      html += '<div class="planStored up">' + t('plIncomeNone') + '</div>';
+      html += '<div class="planStored">' + t('plIncomeNone') + '</div>';
     }
     html += '</div>';
     return html;
@@ -408,7 +408,7 @@
     let html = '<div class="card"><h3>' + t('plSavingTitle') + '</h3>';
     if (r.incomeSrc === 'recorded') html += '<div class="planStep">' + t('plIncomeRecorded') + ': <b>' + money(r.income) + '</b></div>';
     else if (r.incomeSrc === 'set') html += '<div class="planStep">' + t('plIncomeSet') + ': <b>' + money(r.income) + '</b></div>';
-    else html += '<div class="planStep up">' + t('plIncomeNone') + '</div>';
+    else html += '<div class="planStep">' + t('plIncomeNone') + '</div>';
 
     if (!r.spent) {
       html += '<div class="planStep">' + t('plNothingYet') + '</div></div>';
