@@ -180,3 +180,10 @@ figure, so two different "spent" numbers appeared on one screen (78,652.25 vs 65
 same variable figure and names what is out of it ("of which commitments, out of the rate: 13,566").
 The commitment picker is no longer a <select>: it is a scrollable list, one line per entry, amount first, then date,
 then description, closest in amount first. Undo: revert this commit.
+
+## v71 - the card obeys the same rule, and the entry list stops shouting (25 Dec 2026)
+The daily budget card still counted commitment payments as day-to-day spending, so the card and the planner could
+tell him two different stories. The card's remaining figure, its per-day allowance, its today and week rows and its
+on-track state now all use the same variable figure the planner uses (Planner.varSpentFor), with one quiet note
+naming what is out of it. The commitment entry list is a collapsed line ("pick a different entry") that opens on a
+press; nothing renders under a commitment until he asks. Undo: revert this commit.

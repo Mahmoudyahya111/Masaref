@@ -149,7 +149,13 @@
     if (!(sp.daily > 0)) return '';
     const today = window.DB.todayStr();
     const outs = state.expenses.filter(isOut);
-    const inPeriod = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today);
+    /* a payment already counted as one of his commitments must not be counted again as day-to-day spending:
+       the same rule the planner applies, so the card and the planner can never tell him two different stories */
+    const vs = window.Planner ? window.Planner.varSpentFor(sp.start, sp.end, today) : null;
+    const mid = new Set(vs ? vs.matchedIds : []);
+    const varOnly = e => !mid.has(e.id);
+    const inPeriod = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && varOnly(e));
+    const spentAll = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const spent = inPeriod.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const total = sp.daily * sp.days;
     const left = total - spent;
@@ -177,8 +183,7 @@
       /* the pace is day-to-day spending only: a payment linked to a fixed commitment is a monthly cost
          and must not be spread across the days and projected forward. And no rate at all from a period
          too young, or from one payment that dominates it. */
-      const vs = window.Planner ? window.Planner.varSpentFor(sp.start, sp.end, today) : null;
-      const varSpent = vs ? vs.varSpent : spent;
+      const varSpent = spent;
       const pacePerDay = varSpent / elapsed;
       const tooYoung = elapsed < 7;
       const tooLumpy = vs && vs.lumpShare >= 0.3;
@@ -216,7 +221,7 @@
 
     const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
     const nw = v => '<span class="nw">' + v + '</span>';
-    const sumIn = (from, to) => outs.filter(e => e.date >= from && e.date <= to).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const sumIn = (from, to) => outs.filter(e => e.date >= from && e.date <= to && varOnly(e)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
 
     // today, clipped to the budget window
     const todayCounted = today >= sp.start && today <= sp.end;
@@ -246,6 +251,7 @@
       row(t('periodTotal'), money(total) + ' ' + status) +
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
+      (vs && vs.matchedCount && spentAll > spent ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(spentAll - spent)) + '</div>' : '') +
       (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
       row(t('todayBudget'), !todayCounted
         ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'

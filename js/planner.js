@@ -328,16 +328,17 @@
     } else {
       html = '<div class="planPaid pend">' + t('plPending') + '</div>';
     }
-    /* the list: always there for anything not fully paid, so nothing depends on names or amounts */
-    if (st.state !== 'paid') {
+    /* one quiet line per commitment. The list is there when he asks for it and never before: an entry list
+       shouting under every row is what made the screen hard to read, and a matched row already has its answer. */
+    {
       const opts = candidates(item, r);
       const nameOf = e => String(e.note || '').trim() || window.UI.catName(window.DB.catById(window.UI.state.cats, e.cat));
-      html += '<div class="planPickWrap"><div class="planPickHead">' + t('plChooseEntry') + ' · ' + opts.length + '</div>' +
+      html += '<details class="planPickWrap"><summary>' + (st.state === 'paid' || st.state === 'partial' ? t('plPickOther') : t('plChooseEntry')) + '</summary>' +
         '<div class="planPickList">' + opts.map(e =>
           '<button class="planPickRow" data-pick-for="' + esc(item.id) + '" data-pick-entry="' + esc(e.id) + '">' +
             '<b class="nw">' + money(e.amount) + '</b><span class="pd">' + esc(e.date) + '</span>' +
             '<span class="pn">' + esc(nameOf(e)) + '</span></button>').join('') +
-        '</div></div>';
+        '</div></details>';
     }
     return html;
   }
@@ -842,7 +843,7 @@
     const variable = outs.filter(e => !matched.has(e.id));
     const varSpent = variable.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const biggest = variable.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0] || null;
-    return { varSpent, matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0) };
+    return { varSpent, matchedIds: [...matched], matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0) };
   }
 
   window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, open, render, suggestion , debug: () => { const st = window.UI.state; const r = compute(st.expenses, st.cats, periodOf(), st.plan); return { spent: r.spent, varSpent: r.varSpent, matched: [...r.matchedIds], rate: r.rate, fixed: (st.plan.fixed || []).map(f => f.name + ':' + f.monthly), cats: (window.UI.state.cats || []).length }; }};
