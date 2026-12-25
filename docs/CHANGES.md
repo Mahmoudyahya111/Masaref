@@ -334,3 +334,8 @@ The v96 commit landed only its CHANGES entry - the code patch aborted on a faile
 in it. This commit carries the actual change: the "Refund of" picker on a Received entry in the Refund category, the
 link carrying an amount, the refunded expense's cost falling by that amount, refunds kept out of income, and a note
 listing refunds that are not yet attached. Undo: revert this commit.
+
+## v98 - the refund picker shows what he paid, not what is left (25 Dec 2026)
+A fully refunded expense appeared in the picker as "EGP 0", which reads as if it never cost anything. The picker now
+lists the original amounts and tags an expense that already came back with "already refunded EGP X", and the refunded
+amount defaults to what is still un-refunded. Undo: revert this commit.

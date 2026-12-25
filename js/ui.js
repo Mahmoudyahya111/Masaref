@@ -671,10 +671,13 @@
     const refundAmtEl = $('#refundAmt');
     const refundChosenEl = $('#refundChosen');
     const isRefundCat = () => dir0 === 'in' && (($('#chips .chip.on') || {}).dataset || {}).cat === 'refund';
+    const refundSumsMap = window.Planner && window.Planner.refundSums ? window.Planner.refundSums(state.expenses) : {};
+    const refunded = id => Number(refundSumsMap[id] || 0);
     function refundTargets() {
       const q = String(($('#refundFilter') || {}).value || '').trim().toLowerCase();
-      const netted = window.Planner && window.Planner.netExpenses ? window.Planner.netExpenses(state.expenses) : state.expenses;
-      const rows = netted.filter(isOut).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+      /* the original amounts, not the netted ones: he is choosing what he paid, and a fully refunded expense
+         should still read as what it cost, with a tag saying how much of it already came back */
+      const rows = state.expenses.filter(isOut).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
       if (!q) return rows.slice(0, 60);
       return rows.filter(e => {
         const label = (window.UI.catName(window.DB.catById(state.cats, e.cat)) || '').toLowerCase();
@@ -697,13 +700,15 @@
           '<span class="pd">' + esc(e.date) + '</span>' +
           '<span class="pm"><span class="pc">' + esc(window.UI.catName(window.DB.catById(state.cats, e.cat))) + '</span>' +
           (String(e.note || '').trim() ? '<span class="pn">' + esc(String(e.note).trim()) + '</span>' : '') +
+          (refunded(e.id) > 0 ? '<span class="po on">' + t('refundAlready') + ' ' + money(refunded(e.id)) + '</span>' : '') +
           '</span></button>').join('') || '<div class="progress" style="text-align:start;padding:8px 10px">' + t('refundNone') + '</div>';
       refundListEl.querySelectorAll('[data-refund]').forEach(b => b.addEventListener('click', () => {
         refundOf = b.dataset.refund;
         const target = state.expenses.find(x => x.id === refundOf);
-        if (refundAmtEl && !String(refundAmtEl.value || '').trim()) {
+        if (refundAmtEl && !String(refundAmtEl.value || '').trim() && target) {
+          const left = Math.max(0, (Number(target.amount) || 0) - refunded(target.id));
           const amt = parseAmount($('#amt').value) || 0;
-          refundAmtEl.value = String(Math.min(amt || (target ? target.amount : 0), target ? target.amount : amt) || '');
+          refundAmtEl.value = String(amt ? Math.min(amt, left) : left);
         }
         paintRefundList();
       }));
