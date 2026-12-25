@@ -175,7 +175,7 @@
   }
 
   /* ---------- the responsibilities he types in, and the subtraction ---------- */
-  function tag(txt, kind) { return '<span class="planTag ' + kind + '">' + txt + '</span>'; }
+  function tag(txt, kind) { return txt ? '<span class="planTag ' + kind + '">' + txt + '</span>' : ''; }
 
   function respCard(r) {
     const items = r.fixed;
