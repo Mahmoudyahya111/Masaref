@@ -76,7 +76,8 @@
       const prevStart = dadd(start, -days);
       const cands = expenses.filter(e => isIn(e) && (e.date || '') < start && (e.date || '') >= prevStart)
         .sort((a, b) => (a.date < b.date ? 1 : -1));
-      carry = cands[0] || null;
+      /* a salary first, so a freelance payment does not stand in for the salary that funds the period */
+      carry = cands.find(e => (e.cat || '') === 'salary') || cands[0] || null;
     }
     const income = ins.length ? incomeIn : (carry ? (Number(carry.amount) || 0) : (Number(plan.income) || 0));
     const incomeSrc = ins.length ? 'recorded' : (carry ? 'carry' : (Number(plan.income) > 0 ? 'set' : 'none'));
