@@ -211,3 +211,13 @@ check and the accent background, the list stays open while he works through it, 
 category entries plus everything he ticked himself, with the same partial rule (paid so far, left, last payment).
 An entry he unticks is excluded even when it sits in the commitment's category. Every linked entry, not just the
 first, is out of the variable spending figure. Undo: revert this commit.
+
+## v76 - no keys on screen, no "allowance of zero", no duplicate week row (25 Dec 2026)
+A missing dictionary key now falls back to the other language and then to its own words, never to the key itself
+(plGuardOut was missing in English and printed as "plGuardOut"); every key the app uses is present in English and
+Arabic, and anything still missing is recorded in window.__missingKeys.
+When he is over the period's plan the card no longer prints a per-day allowance of zero with a huge deduction under
+it: the today row shows what he spent today, and one sentence says how far over the plan he is, how many days are
+left and what a day can cost from here to finish on plan.
+The week row is dropped when the week window is the whole elapsed period, because it only repeated the spent row.
+Undo: revert this commit.

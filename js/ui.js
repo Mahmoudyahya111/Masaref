@@ -211,8 +211,10 @@
       const pct = availableToday > 0 ? Math.min(100, Math.round((tSpentToday / availableToday) * 100)) : 100;
       const over = tSpentToday > availableToday;
       let note = '';
-      if (carry > 0.5) note = t('inclCarry') + ' ' + money(carry) + ' ' + t('carriedOver') + '.';
-      else if (carry < -0.5) note = money(-carry) + ' ' + t('lessCarry') + '.';
+      if (overPlan > 0) {
+        note = (daysLeft > 0 ? t('plOverPlan').replace('{x}', money(overPlan)).replace('{d}', daysLeft).replace('{y}', money(perDayToRecover))
+                             : t('plOverPlanNoDays').replace('{x}', money(overPlan)));
+      } else if (carry > 0.5) note = t('inclCarry') + ' ' + money(carry) + ' ' + t('carriedOver') + '.';
       return '<div class="budBar">' +
         '<div class="track"><div class="fill" style="width:' + pct + '%;background:' + (over ? 'var(--danger)' : 'var(--accent)') + '"></div></div>' +
         (note ? '<div class="accNote">' + note + '</div>' : '') +
@@ -231,7 +233,11 @@
     const daysBefore = todayCounted ? Math.max(0, ddiff(sp.start, today)) : 0;
     const spentBefore = daysBefore > 0 ? sumIn(sp.start, dadd(today, -1)) : 0;
     const carry = daysBefore * sp.daily - spentBefore;
-    const availableToday = Math.max(0, Math.min(sp.daily + carry, Math.max(0, total - spentBefore)));
+    /* when he is already over the period's plan, a per-day allowance of zero with a huge deduction under it
+       is not something a person can act on. Say the fact instead: how far over, and what a day costs from here. */
+    const overPlan = Math.max(0, spent - sp.daily * Math.max(1, elapsed));
+    const perDayToRecover = daysLeft > 0 ? Math.max(0, (total - spent) / daysLeft) : 0;
+    const availableToday = overPlan > 0 ? 0 : Math.max(0, Math.min(sp.daily + carry, Math.max(0, total - spentBefore)));
 
     // this week = the current calendar week intersected with the budget window
     const d = new Date(today + 'T12:00:00');
@@ -243,6 +249,8 @@
     const weekInWindow = wFrom <= wTo;
     const wAllow = weekInWindow ? sp.daily * (ddiff(wFrom, wTo) + 1) : 0;
     const wSpent = weekInWindow ? sumIn(wFrom, (today < wTo ? today : wTo)) : 0;
+    /* if the week window is the whole elapsed period, the row would only repeat the spent row above it */
+    const weekIsWhole = weekInWindow && wFrom <= sp.start && wTo >= (today < sp.end ? today : sp.end);
 
     return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(sp.daily) + '</h3>' +
       '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' + t('derivedHint') + '</div>' +
@@ -257,13 +265,15 @@
         ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'
         : (tSpentToday === 0
             ? '<span class="budEmpty">' + t('nothingToday') + '</span>'
-            : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(availableToday) + '</span> · ' +
-              nw(tSpentToday > availableToday ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftWord')))) +
+            : (overPlan > 0
+                ? nw(money(tSpentToday))
+                : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(availableToday) + '</span> · ' +
+                  nw(tSpentToday > availableToday ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftWord'))))) +
         todayBar() +
-      row(t('thisWeek'), !weekInWindow
+      (weekIsWhole ? '' : row(t('thisWeek'), !weekInWindow
         ? '<span class="budEmpty">' + t('nothingCounted') + '</span>'
         : nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
-          nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow))) +
+          nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow)))) +
       (window.Planner ? window.Planner.dailySavingHtml() : '') +
       '</div>';
   }

@@ -113,7 +113,7 @@
       plPaidOn: 'Paid on', plPending: 'Pending payment', plAmbiguous: 'More than one entry could be this:',
       plChooseEntry: 'choose which entry', plPicked: 'you picked this entry', plPickedSaved: 'Saved for this month.',
       plRateExcl: 'monthly commitments are left out of this rate',
-      plIsThisIt: 'Is this your', plPartPaid: 'Paid so far', plMoreThanCommitment: 'more than the commitment - kept as spending, not swallowed', plPickOther: 'Pick a different entry', plNoCat: 'no category', plBeforePeriod: 'Last payment in this category was {x} on {d}, before this period started - if that was this month\'s payment, the period dates are what needs moving.', plCardExcl: 'Commitments already paid from your entries are counted once, not here: {x}', plStillLeft: 'still left', plLastPaid: 'last payment', plYesThisOne: 'Yes, this one',
+      plIsThisIt: 'Is this your', plPartPaid: 'Paid so far', plMoreThanCommitment: 'more than the commitment - kept as spending, not swallowed', plPickOther: 'Pick a different entry', plNoCat: 'no category', plBeforePeriod: 'Last payment in this category was {x} on {d}, before this period started - if that was this month\'s payment, the period dates are what needs moving.', plCardExcl: 'Commitments already paid from your entries are counted once, not here: {x}', plOverPlan: 'You are {x} over this period\'s plan. {d} days left, so {y} a day keeps the rest of the period on plan.', plOverPlanNoDays: 'You are {x} over this period\'s plan.', plStillLeft: 'still left', plLastPaid: 'last payment', plYesThisOne: 'Yes, this one',
       plGuardSpent: 'You have spent', plGuardBiggest: 'Largest payment:',
       plGuardEarly: 'too early in the period to project a daily rate',
       plGuardLumpy: 'one payment is this share of what you have spent so far, so a daily rate would mislead:',
@@ -265,7 +265,7 @@
       plPaidOn: 'اتدفع في', plPending: 'لسه ما اتدفعش', plAmbiguous: 'فيه أكتر من عملية ممكن تكون دي:',
       plChooseEntry: 'اختار العملية', plPicked: 'إنت اخترت العملية دي', plPickedSaved: 'اتحفظ للشهر ده.',
       plRateExcl: 'الالتزامات الشهرية مش داخلة في المعدل ده',
-      plIsThisIt: 'هل دي', plPartPaid: 'اتدفع منها', plMoreThanCommitment: 'أكتر من الالتزام - محسوبة كمصروف، مش متجاهلة', plPickOther: 'اختار عملية تانية', plNoCat: 'من غير تصنيف', plBeforePeriod: 'آخر دفعة في التصنيف ده كانت {x} يوم {d}، قبل بداية الفترة دي - لو دي دفعة الشهر، يبقى تواريخ الفترة هي اللي محتاجة تتظبط.', plCardExcl: 'الالتزامات المدفوعة من عملياتك محسوبة مرة واحدة، مش هنا: {x}', plStillLeft: 'لسه فاضل', plLastPaid: 'آخر دفعة', plYesThisOne: 'أيوه دي',
+      plIsThisIt: 'هل دي', plPartPaid: 'اتدفع منها', plMoreThanCommitment: 'أكتر من الالتزام - محسوبة كمصروف، مش متجاهلة', plPickOther: 'اختار عملية تانية', plNoCat: 'من غير تصنيف', plBeforePeriod: 'آخر دفعة في التصنيف ده كانت {x} يوم {d}، قبل بداية الفترة دي - لو دي دفعة الشهر، يبقى تواريخ الفترة هي اللي محتاجة تتظبط.', plCardExcl: 'الالتزامات المدفوعة من عملياتك محسوبة مرة واحدة، مش هنا: {x}', plOverPlan: 'إنت فوق خطة الفترة دي بـ {x}. فاضل {d} يوم، فـ {y} في اليوم يخلّي باقي الفترة على الخطة.', plOverPlanNoDays: 'إنت فوق خطة الفترة دي بـ {x}.', plStillLeft: 'لسه فاضل', plLastPaid: 'آخر دفعة', plYesThisOne: 'أيوه دي',
       plGuardSpent: 'صرفت', plGuardOut: 'منها التزامات، برة المعدل:', plGuardBiggest: 'أكبر عملية:',
       plGuardEarly: 'بدري على توقع معدل يومي في الفترة دي',
       plGuardLumpy: 'عملية واحدة نسبتهم من اللي صرفته لحد دلوقتي، فالمعدل اليومي هيضلل:',
@@ -307,9 +307,17 @@
     }
   };
   let lang = 'en';
+  function words(k) {
+    return String(k).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^pl/, '').replace(/_/g, ' ')
+      .trim().replace(/^./, c => c.toUpperCase());
+  }
   function t(key) {
     const d = dict[lang] || dict.en;
-    return d[key] != null ? d[key] : (dict.en[key] != null ? dict.en[key] : key);
+    if (d[key] != null) return d[key];
+    if (dict.en[key] != null) return dict.en[key];
+    /* a missing key must never reach him as a key: say the words instead, and leave a trace for me */
+    try { (window.__missingKeys = window.__missingKeys || {})[key] = (window.__missingKeys[key] || 0) + 1; } catch (e) {}
+    return words(key);
   }
   function setLang(l) {
     lang = dict[l] ? l : 'en';
