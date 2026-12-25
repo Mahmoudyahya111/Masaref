@@ -703,10 +703,8 @@
     if (r.unpaidFixed > 0 && r.savings !== null) {
       html += '<div class="planStep">' + t('plBeforeUnpaid') + ': <b>' + money(r.savings) + '</b> · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) + '</div>';
     }
-    if (r.savingsAtBudget !== null) {
-      html += '<div class="planStep">' + t('plAtBudget') + ' ' + money(r.budget) + ' ' + t('plBudgetWord') + ': ' +
-        t('plWouldSave') + ' <b>' + money(r.savingsAtBudget) + '</b></div>';
-    }
+    /* the "if you stay inside your budget" figure is gone: it answers a question he did not ask, and a third
+       saving number on one screen is worse than none. The budget card already says whether he is inside it. */
     if (r.isPast) html += '<div class="accNote">' + t('plPastMonth') + '</div>';
     html += '</div>';
     return html;

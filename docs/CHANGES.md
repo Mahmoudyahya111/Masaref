@@ -289,3 +289,8 @@ what is still to pay: the commitment total minus what his entries paid (his numb
 same figure the "still owed" line shows). One saving figure is shown, after what is still to pay; the number before
 it appears only as a labelled line in the working ("Before your unpaid commitments"), never as a second answer and
 not as a percentage. Undo: revert this commit.
+
+## v90 - the hypothetical budget saving is gone (25 Dec 2026)
+"If you stay inside your EGP 9,000 budget: you would save EGP 3,000" answered a question he did not ask and put a
+third saving figure on one screen. Removed; the planner keeps one saving number and the working behind it, and the
+daily budget card already says whether he is inside his budget. Undo: revert this commit.
