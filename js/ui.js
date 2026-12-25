@@ -462,9 +462,23 @@
     if (stack.length && top === stack.length) { backPending = true; history.back(); return; }
     stack.length = 0;
   }
+  /* every page has its own address, so a reload - his phone's, or the app's own build-update reload -
+     lands him back where he was instead of dumping him on Home */
+  const ROUTES = ['home', 'insights', 'plan', 'import', 'settings'];
+  function routeInAddress(name) {
+    try {
+      const base = location.pathname + location.search;
+      history.replaceState(history.state, '', name === 'home' ? base : base + '#' + name);
+    } catch (e) {}
+  }
+  function routeFromAddress() {
+    const h = String(location.hash || '').replace(/^#\/?/, '').split('?')[0];
+    return ROUTES.indexOf(h) > -1 ? h : 'home';
+  }
   function setTab(name) {
     state.tab = name;
     render();
+    routeInAddress(name);
     window.scrollTo(0, 0);
   }
   function goTab(name) {
@@ -767,9 +781,12 @@
     });
   }
 
+  let routedOnce = false;
   async function refresh() {
     await load();
+    if (!routedOnce) { routedOnce = true; state.tab = routeFromAddress(); }
     render();
+    routeInAddress(state.tab);
   }
 
   function render() {
@@ -786,5 +803,5 @@
     else window.Pages.renderSettings();
   }
 
-  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, accountsTotal, accountsTotalCard, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, navPush, navBack, stack, budgetBlock };
+  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, accountsTotal, accountsTotalCard, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, routeInAddress, navPush, navBack, stack, budgetBlock };
 })();

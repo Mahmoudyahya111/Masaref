@@ -446,8 +446,7 @@
         const data = JSON.parse(await f.text());
         const n = await window.DB.importAll(data);
         await window.UI.refresh();
-        window.UI.state.tab = 'settings';
-        renderSettings();
+        window.UI.setTab('settings');
         window.UI.toast(t('restored') + ' · ' + n);
       } catch (e) { window.UI.toast(t('restoredBad')); }
     });
@@ -455,8 +454,7 @@
       if (!confirm(t('clearConfirm'))) return;
       await window.DB.clearAll();
       await window.UI.refresh();
-      window.UI.state.tab = 'settings';
-      renderSettings();
+      window.UI.setTab('settings');
     });
   }
 
