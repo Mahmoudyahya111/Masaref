@@ -153,7 +153,8 @@
        the same rule the planner applies, so the card and the planner can never tell him two different stories */
     const vs = window.Planner ? window.Planner.varSpentFor(sp.start, sp.end, today) : null;
     const mid = new Set(vs ? vs.matchedIds : []);
-    const varOnly = e => !mid.has(e.id);
+    const rhythmOk = window.Planner && window.Planner.inRhythm ? window.Planner.inRhythm : () => true;
+    const varOnly = e => !mid.has(e.id) && rhythmOk(e);
     const inPeriod = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && varOnly(e));
     const spentAll = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const spent = inPeriod.reduce((a, e) => a + (Number(e.amount) || 0), 0);
@@ -221,6 +222,16 @@
         '</div>';
     };
 
+    /* what exactly is outside the daily figure, by name, so the number is never mysterious */
+    function rhythmNames() {
+      const names = [];
+      const seen = new Set();
+      outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && !rhythmOk(e)).forEach(e => {
+        const label = e.once ? t('plOnceShort') : window.UI.catName(window.DB.catById(state.cats, e.cat));
+        if (!seen.has(label)) { seen.add(label); names.push(label); }
+      });
+      return names.slice(0, 4).join(' · ');
+    }
     const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
     const nw = v => '<span class="nw">' + v + '</span>';
     const sumIn = (from, to) => outs.filter(e => e.date >= from && e.date <= to && varOnly(e)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
@@ -260,6 +271,7 @@
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
       (vs && vs.matchedCount && spentAll > spent ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(spentAll - spent)) + '</div>' : '') +
+      (vs && vs.rhythmSpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(vs.rhythmSpent)) + '</div>' : '') +
       (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
       row(t('todayBudget'), !todayCounted
         ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'
@@ -581,6 +593,9 @@
       '<input id="date" class="inp" type="date" value="' + date + '">' +
       '<label class="f">' + t('note') + '</label>' +
       '<input id="note" class="inp" placeholder="' + t('note') + '" value="' + esc(exp ? exp.note : '') + '">' +
+      '<label class="planCheck" id="onceBlock" style="margin:8px 0 2px' + (dir0 === 'move' ? ';display:none' : '') + '">' +
+        '<input type="checkbox" id="onceChk"' + (exp && exp.once ? ' checked' : '') + '> ' + t('plOnce') + '</label>' +
+      '<div class="progress" id="onceHint" style="text-align:start;margin:0 0 6px;font-size:11.5px' + (exp && exp.once ? '' : ';display:none') + '">' + t('plOnceHint') + '</div>' +
       '<div id="recBlock" style="' + (dir0 === 'move' ? 'display:none' : '') + '">' +
       '<label class="f">' + t('receipt') + '</label>' +
       '<div class="recWrap"><div class="recBox" id="recBox">' + t('addPhoto') + '</div>' +
@@ -749,7 +764,8 @@
       toAccount: dir === 'move' ? (toAccount || null) : null,
       cat: dir === 'move' ? 'transfer' : (catEl ? catEl.dataset.cat : 'other'),
       note: ($('#note').value || '').trim(),
-      date: dateVal
+      date: dateVal,
+      once: dir === 'out' && !!(document.querySelector('#onceChk') || {}).checked
     };
     let saved;
     if (editing) {

@@ -29,6 +29,7 @@
       monthly: Number(await window.DB.get('planMonthly', 0)) || 0,
       income: Number(await window.DB.get('planIncome', 0)) || 0,
       cats: (await window.DB.get('planCats', {})) || {},
+      rhythm: (await window.DB.get('planRhythm', {})) || {},
       fixed: (await window.DB.get('planFixed', [])) || [],
       incomeCcy: '', incomeAmount: 0, incomeRate: 0, incomeRateSrc: '', incomeRateAt: '',
       salary: (await window.DB.get('planSalary', {})) || {}
@@ -38,6 +39,7 @@
     if (s.monthly !== undefined) await window.DB.set('planMonthly', Number(s.monthly) || 0);
     if (s.income !== undefined) await window.DB.set('planIncome', Number(s.income) || 0);
     if (s.cats !== undefined) await window.DB.set('planCats', s.cats || {});
+    if (s.rhythm !== undefined) await window.DB.set('planRhythm', s.rhythm || {});
     if (s.fixed !== undefined) await window.DB.set('planFixed', s.fixed || []);
     if (s.salary !== undefined) await window.DB.set('planSalary', s.salary || {});
   }
@@ -46,6 +48,14 @@
   function isOut(e) { const d = e.dir || 'out'; return d !== 'in' && d !== 'move' && (e.cat || '') !== 'transfer'; }
   function isIn(e) { return (e.dir || 'out') === 'in'; }
   const sum = a => a.reduce((x, e) => x + (Number(e.amount) || 0), 0);
+  /* what belongs to the daily rhythm: an ordinary entry in a category he left switched on.
+     A one-time payment, or a category he switched off, still counts in the period - never in the daily figure. */
+  function inRhythm(e) {
+    if (!e) return true;
+    if (e.once) return false;
+    const r = (window.UI.state.plan && window.UI.state.plan.rhythm) || {};
+    return r[e.cat] !== false;
+  }
 
   function byCat(outs, cats) {
     const m = new Map();
@@ -79,7 +89,8 @@
       const st = paidState(f, { outsAll: pool, start, fixed: fixedList });
       (st.linked || (st.entry ? [st.entry] : [])).forEach(e => matchedIds.add(e.id));
     }
-    const varOuts = outs.filter(e => !matchedIds.has(e.id));
+    const varOuts = outs.filter(e => !matchedIds.has(e.id) && inRhythm(e));
+    const rhythmSpent = outs.filter(e => !inRhythm(e)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const varSpent = sum(varOuts);
     const rate = elapsed > 0 ? varSpent / elapsed : 0;
     /* do not extrapolate from a period too young to have a rate, or from one lump that dominates it */
@@ -118,7 +129,7 @@
     return {
       start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, budget,
       rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
-      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, pool, varSpent, matchedIds, rate, matchedCount: matchedIds.size,
+      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, pool, varSpent, rhythmSpent, matchedIds, rate, matchedCount: matchedIds.size,
       biggest, lumpShare, tooYoung, tooLumpy, canProject,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
@@ -392,6 +403,7 @@
             '<b class="nw">' + (onIds.has(e.id) ? '<span class="pk">✓</span>' : '') + money(e.amount) + '</b><span class="pd">' + esc(e.date) + '</span>' +
             '<span class="pm"><span class="pc">' + esc(catNameOf(e)) + '</span>' +
             (String(e.note || '').trim() ? '<span class="pn">' + esc(String(e.note).trim()) + '</span>' : '') +
+            '<span class="po' + (e.once ? ' on' : '') + '" data-once-entry="' + esc(e.id) + '">' + t('plOnceShort') + '</span>' +
             '</span></button>').join('') +
         '</div></details>';
     }
@@ -710,6 +722,7 @@
       const sug = suggestion(window.UI.state.expenses, c.id, r);
       const over = cap > 0 && c.total > cap;
       html += '<div class="planCat"><div class="planCatTop"><span>' + c.cat.e + ' ' + esc(catName(c.cat)) + '</span>' +
+        '<label class="planCheck" style="font-size:11.5px"><input type="checkbox" data-rhythm="' + c.id + '"' + (inRhythm({ cat: c.id }) ? ' checked' : '') + '> ' + t('plRhythm') + '</label>' +
         '<b class="' + (over ? 'up' : '') + '">' + money(c.total) + (cap > 0 ? ' / ' + money(cap) : '') + '</b></div>' +
         '<input class="inp planCapInp" data-cap="' + c.id + '" inputmode="decimal" value="' + (cap || '') +
         '" placeholder="' + (sug ? t('plSuggested') + ' ' + sug : t('plNoHistory')) + '">' +
@@ -841,6 +854,15 @@
       window.UI.toast(t('plPickedSaved'));
       await window.UI.refresh();
     }));
+    document.querySelectorAll('[data-once-entry]').forEach(chip => chip.addEventListener('click', async (ev) => {
+      ev.stopPropagation();                       // marking it one-time must not also link or unlink it
+      const id = chip.dataset.onceEntry;
+      const row = (window.UI.state.expenses || []).find(e => e.id === id);
+      if (!row) return;
+      await window.DB.putExpense(Object.assign({}, row, { once: !row.once }));
+      window.UI.toast(t('plRhythmSaved'));
+      await window.UI.refresh();
+    }));
     document.querySelectorAll('.planPickRow').forEach(sel => sel.addEventListener('click', async () => {
       const id = sel.dataset.pickFor, entryId = sel.dataset.pickEntry, isCat = sel.dataset.pickCat === '1';
       if (!entryId) return;
@@ -877,6 +899,15 @@
       window.UI.refresh();
     }));
 
+    document.querySelectorAll('[data-rhythm]').forEach(box => box.addEventListener('change', async () => {
+      const id = box.dataset.rhythm;
+      const rhythm = Object.assign({}, (window.UI.state.plan && window.UI.state.plan.rhythm) || {});
+      rhythm[id] = box.checked;
+      await saveSettings({ rhythm });
+      window.UI.state.plan = await settings();
+      window.UI.toast(t('plRhythmSaved'));
+      await window.UI.refresh();
+    }));
     const cb = $('#plSaveCaps');
     if (cb) cb.addEventListener('click', async () => {
       const caps = {};
@@ -906,11 +937,13 @@
       (stt.linked || (stt.entry ? [stt.entry] : [])).forEach(e => matched.add(e.id));
     }
     const outs = outsAll.filter(e => (e.date || '') <= upto);
-    const variable = outs.filter(e => !matched.has(e.id));
+    const rhythmOut = outs.filter(e => !inRhythm(e));
+    const variable = outs.filter(e => !matched.has(e.id) && inRhythm(e));
     const varSpent = variable.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const rhythmSpent = rhythmOut.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const biggest = variable.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0] || null;
-    return { varSpent, matchedIds: [...matched], matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0) };
+    return { varSpent, rhythmSpent, rhythmIds: rhythmOut.map(e => e.id), matchedIds: [...matched], matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0) };
   }
 
-  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, open, render, suggestion , debug: () => { const st = window.UI.state; const r = compute(st.expenses, st.cats, periodOf(), st.plan); return { spent: r.spent, varSpent: r.varSpent, matched: [...r.matchedIds], rate: r.rate, fixed: (st.plan.fixed || []).map(f => f.name + ':' + f.monthly), cats: (window.UI.state.cats || []).length }; }};
+  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, inRhythm, open, render, suggestion , debug: () => { const st = window.UI.state; const r = compute(st.expenses, st.cats, periodOf(), st.plan); return { spent: r.spent, varSpent: r.varSpent, matched: [...r.matchedIds], rate: r.rate, fixed: (st.plan.fixed || []).map(f => f.name + ':' + f.monthly), cats: (window.UI.state.cats || []).length }; }};
 })();

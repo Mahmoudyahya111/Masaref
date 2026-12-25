@@ -221,3 +221,10 @@ it: the today row shows what he spent today, and one sentence says how far over 
 left and what a day can cost from here to finish on plan.
 The week row is dropped when the week window is the whole elapsed period, because it only repeated the spent row.
 Undo: revert this commit.
+
+## v77 - a one-time payment stays out of the daily figure (25 Dec 2026)
+An entry can be marked as a one-time payment: on the entry sheet ("One-time payment"), and with one press on the
+chip in the commitment's entry list, so months of existing records do not have to be re-entered. A one-time entry
+counts in the month, in the period total and in the period's spending, and stays out of the daily rate, the daily
+allowance and the today and week rows. The per-category switch ("counts in the daily rhythm", on by default) does the
+same for a whole category. The card names what is outside the daily figure and how much it accounts for. Undo: revert.

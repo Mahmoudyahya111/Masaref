@@ -380,3 +380,5 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 /* a ticked row stays visibly ticked, without adding a column that pushes the category away */
 .planPickRow.on{background:var(--accent-soft)}
 .planPickRow .pk{color:var(--accent);font-weight:700;margin-inline-end:4px}
+.planPickRow .po{font-size:10.5px;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap;margin-inline-start:auto}
+.planPickRow .po.on{background:var(--accent-soft);border-color:transparent;color:var(--accent);font-weight:600}
