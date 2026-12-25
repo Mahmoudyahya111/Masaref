@@ -30,7 +30,8 @@
       income: Number(await window.DB.get('planIncome', 0)) || 0,
       cats: (await window.DB.get('planCats', {})) || {},
       fixed: (await window.DB.get('planFixed', [])) || [],
-      incomeCcy: '', incomeAmount: 0, incomeRate: 0, incomeRateSrc: '', incomeRateAt: ''
+      incomeCcy: '', incomeAmount: 0, incomeRate: 0, incomeRateSrc: '', incomeRateAt: '',
+      salary: (await window.DB.get('planSalary', {})) || {}
     };
   }
   async function saveSettings(s) {
@@ -38,6 +39,7 @@
     if (s.income !== undefined) await window.DB.set('planIncome', Number(s.income) || 0);
     if (s.cats !== undefined) await window.DB.set('planCats', s.cats || {});
     if (s.fixed !== undefined) await window.DB.set('planFixed', s.fixed || []);
+    if (s.salary !== undefined) await window.DB.set('planSalary', s.salary || {});
   }
 
   /* Same classification the rest of the app uses: a transfer between his own pots is not spending. */
@@ -293,6 +295,66 @@
     return '<b>' + fmtNum(amt) + ' USD</b> = <b>' + money(amt * rate) + '</b> <span class="budOf">@ ' + fmtNum(rate) + ' EGP/USD</span>';
   }
 
+  /* ---------- the salary he received, month by month ---------- */
+  /* the salary entry he already recorded in a month: the truth the record is checked against */
+  function salaryEntry(expenses, mk) {
+    const inM = expenses.filter(e => isIn(e) && (e.date || '').slice(0, 7) === mk);
+    const sal = inM.filter(e => (e.cat || '') === 'salary');
+    const pool = sal.length ? sal : inM;
+    if (!pool.length) return null;
+    return pool.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0];
+  }
+
+  function salaryCard(r) {
+    const st = window.UI.state;
+    const rec = st.plan.salary || {};
+    const mkNow = todayStr().slice(0, 7);
+    const months = Object.keys(rec).sort().reverse();
+    const draftMk = st.salDraftMk || (r.start || '').slice(0, 7) || mkNow;
+    const entry = salaryEntry(st.expenses, draftMk);
+    const saved = rec[draftMk];
+
+    let html = '<div class="card"><h3>' + t('plSalTitle') + '</h3>' +
+      '<div class="progress" style="text-align:start">' + t('plSalHint') + '</div>' +
+      '<label class="f">' + t('plSalMonth') + '</label>' +
+      '<input id="plSalMk" class="inp" type="month" value="' + draftMk + '">' +
+      '<label class="f">' + t('plSalAmount') + '</label>' +
+      '<input id="plSalAmt" class="inp" inputmode="decimal" value="' + ((saved && saved.amount) || (entry ? entry.amount : '') || '') + '" placeholder="' + t('plRespAmount') + '">' +
+      '<label class="f">' + t('plSalDate') + '</label>' +
+      '<input id="plSalDate" class="inp" type="date" value="' + ((saved && saved.date) || (entry ? entry.date : '') || '') + '">' +
+      '<div id="plSalMatch">' + matchLine(draftMk, entry, saved) + '</div>' +
+      '<button class="btn sm" id="plSalSave" style="margin-top:10px">' + t('plSalSave') + '</button>';
+
+    if (months.length) {
+      html += '<div class="planStored">' + t('plSalLogged') + '</div>';
+      for (const m of months.slice(0, 6)) {
+        const x = rec[m];
+        html += '<div class="planSalRow"><span>' + m + '</span><b>' + money(x.amount) + '</b>' +
+          '<small>' + (x.date || '') + (x.matched === false ? ' · ' + t('plSalEntryUsed') : '') + '</small></div>';
+      }
+      /* a month he has not recorded is shown as expected - never as received */
+      const next = window.DB.shiftMonth(months[0], 1);
+      if (!rec[next]) {
+        html += '<div class="planSalRow planExpected"><span>' + next + '</span><b>' + money(rec[months[0]].amount) + '</b>' +
+          '<small>' + t('plSalExpected') + '</small></div>';
+      }
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function matchLine(mk, entry, saved) {
+    if (!entry) {
+      return '<div class="accNote">' + (saved ? t('plSalSavedNoEntry') : t('plSalNoEntry')) + '</div>';
+    }
+    if (!saved) {
+      return '<div class="accNote">' + t('plSalFound') + ' ' + money(entry.amount) + ' · ' + entry.date + '</div>';
+    }
+    const same = Math.abs(Number(saved.amount) - Number(entry.amount)) < 0.005;
+    return '<div class="accNote ' + (same ? '' : 'up') + '">' +
+      (same ? t('plSalMatches') : t('plSalDiffers') + ' ' + money(entry.amount)) + '</div>';
+  }
+
   /* ---------- the planner screen ---------- */
   function open() {
     window.UI.state.tab = 'plan';
@@ -433,7 +495,7 @@
     if (pm) pm.style.visibility = 'hidden';
     if (nm) nm.style.visibility = 'hidden';
 
-    let html = ledgerCard(r) + respCard(r) + incomeCard(r) + budgetCard(r) + progressCard(r) + savingCard(r) + changesCard(r) + capsCard(r);
+    let html = ledgerCard(r) + salaryCard(r) + respCard(r) + incomeCard(r) + budgetCard(r) + progressCard(r) + savingCard(r) + changesCard(r) + capsCard(r);
     html += '<div class="card"><div class="accNote">' + t('plReadOnly') + '</div></div>';
     $('#view').innerHTML = html;
 
@@ -446,6 +508,32 @@
       window.UI.toast(t('saved'));
       await window.UI.refresh();
     });
+    const salSave = $('#plSalSave');
+    if (salSave) {
+      const mkIn = $('#plSalMk'), amtIn = $('#plSalAmt'), dateIn = $('#plSalDate');
+      const redrawMatch = () => {
+        const mk = mkIn.value || todayStr().slice(0, 7);
+        const e = salaryEntry(window.UI.state.expenses, mk);
+        const box = $('#plSalMatch');
+        if (box) box.innerHTML = matchLine(mk, e, null);
+      };
+      mkIn.addEventListener('change', () => { window.UI.state.salDraftMk = mkIn.value; redrawMatch(); });
+      salSave.addEventListener('click', async () => {
+        const mk = mkIn.value || todayStr().slice(0, 7);
+        const amt = parseFloat(String(amtIn.value || '0').replace(/[^\d.-]/g, '')) || 0;
+        const dt = dateIn.value || '';
+        if (amt <= 0) { window.UI.toast(t('plSalNeedAmount')); return; }
+        const e = salaryEntry(window.UI.state.expenses, mk);
+        const salary = Object.assign({}, window.UI.state.plan.salary || {});
+        salary[mk] = { amount: amt, date: dt, at: todayStr(), entryId: e ? e.id : null, entryAmount: e ? Number(e.amount) : null,
+          matched: e ? Math.abs(amt - Number(e.amount)) < 0.005 : false };
+        await saveSettings({ salary });
+        window.UI.state.plan = await settings();
+        window.UI.state.salDraftMk = mk;
+        window.UI.toast(t('plSalSaved'));
+        await window.UI.refresh();
+      });
+    }
     const incRate = $('#plIncRate'), incAmt = $('#plIncAmt'), incCcy = $('#plIncCcy');
     const refreshConvert = () => {
       const box = $('#plConvert');
