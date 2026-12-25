@@ -6,6 +6,11 @@
     const lang = await window.DB.get('lang', (navigator.language || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en');
     window.I18N.setLang(lang);
     window.UI.state.mk = window.DB.nowMonth();
+    // the page he was on survives a reload: his phone's, or the one this app does for a new build
+    try {
+      const want = String(location.hash || '').replace(/^#\/?/, '').split('?')[0];
+      if (['home', 'insights', 'plan', 'import', 'settings'].indexOf(want) > -1) window.UI.state.tab = want;
+    } catch (e) {}
     await window.UI.load();
     window.UI.state.lastAccount = await window.DB.get('lastAccount', null);
     window.UI.render();

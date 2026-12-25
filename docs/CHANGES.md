@@ -168,3 +168,8 @@ asset URL), sw.js and version.json from one number and prints what it set. Undo:
 v66 wrote the page into the address but the boot path renders directly, so the address was never read back on load.
 The read now happens on the first render, so `#plan`, `#insights`, `#import`, `#settings` survive a reload.
 Undo: revert this commit; every reload returns to Home.
+
+## v68 - the planner writes its address, and boot reads it (25 Dec 2026)
+The planner opened by setting the tab directly, so it never wrote `#plan`; boot now also reads the address itself
+before the first render. Reload lands on the page he was on, with the same period (the period is his saved
+daily-budget dates, so it comes back with the page). Undo: revert this commit.

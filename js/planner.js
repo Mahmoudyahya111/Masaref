@@ -533,6 +533,7 @@
   /* ---------- the planner screen ---------- */
   function open() {
     window.UI.state.tab = 'plan';
+    window.UI.routeInAddress('plan');        // the planner has its own address: a reload comes back here
     window.UI.navPush({ type: 'plan' });
     render();
     window.scrollTo(0, 0);
