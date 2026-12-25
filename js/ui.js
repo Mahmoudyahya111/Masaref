@@ -243,14 +243,14 @@
     // today's bar: the daily amount plus whatever earlier days left unspent, less any overspend
     const daysBefore = todayCounted ? Math.max(0, ddiff(sp.start, today)) : 0;
     const spentBefore = daysBefore > 0 ? sumIn(sp.start, dadd(today, -1)) : 0;
-    const carry = daysBefore * dayAllow - spentBefore;
-    /* when he is already over the period's plan, a per-day allowance of zero with a huge deduction under it
-       is not something a person can act on. Say the fact instead: how far over, and what a day costs from here. */
     /* a one-time payment is spread over the whole period and added to every day's allowance: the day he bought
        it is not punished, and the money is still counted once in the period total. */
     const onceSpent = outs.filter(e => e.once && e.date >= sp.start && e.date <= sp.end).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const dailySpread = sp.days > 0 ? onceSpent / sp.days : 0;
     const dayAllow = sp.daily + dailySpread;
+    const carry = daysBefore * dayAllow - spentBefore;
+    /* when he is already over the period's plan, a per-day allowance of zero with a huge deduction under it
+       is not something a person can act on. Say the fact instead: how far over, and what a day costs from here. */
     const overPlan = Math.max(0, spent - dayAllow * Math.max(1, elapsed));
     const perDayToRecover = daysLeft > 0 ? Math.max(0, (total - spent) / daysLeft) : 0;
     const availableToday = overPlan > 0 ? 0 : Math.max(0, Math.min(dayAllow + carry, Math.max(0, total - spentBefore)));

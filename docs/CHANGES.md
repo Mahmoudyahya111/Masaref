@@ -235,3 +235,7 @@ added to every day's allowance (300 over 39 days = 7.69 a day), so the day of th
 money is still counted once in the period total. A payment made part-way through still spreads over the whole period.
 The card says it in one line. Categories switched off keep the v77 rule (out of the daily figure, still in the
 period). Commitments keep their own rule. Undo: revert this commit.
+
+## v79 - fix: the day allowance is computed before the carry uses it (25 Dec 2026)
+v78 read the spread day-allowance before it was defined, so Home rendered empty for about two minutes. Moved the
+one-time spread above the carry. Nothing else changed. Undo: revert this commit.
