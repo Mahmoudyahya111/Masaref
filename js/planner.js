@@ -73,8 +73,8 @@
     const matchedIds = new Set();
     for (const f of fixedList) {
       if (!(f && (f.monthly || f.mk === start.slice(0, 7)))) continue;
-      const st = paidState(f, { outsAll, start });
-      if (st.state === 'paid' && st.entry) matchedIds.add(st.entry.id);
+      const st = paidState(f, { outsAll, start, fixed: fixedList });
+      (st.linked || (st.entry ? [st.entry] : [])).forEach(e => matchedIds.add(e.id));
     }
     const varOuts = outs.filter(e => !matchedIds.has(e.id));
     const varSpent = sum(varOuts);
@@ -235,80 +235,78 @@
   /* ---------- has this commitment been paid, according to his own entries ----------
      The commitment's own words against the entry's words; the amount only breaks a tie it did not create.
      When nothing clearly matches he picks the entry once, and the pick is remembered for that month. */
+  function linkedIds(item, mk) {
+    const v = (item.picked || {})[mk];
+    if (!v) return [];
+    return Array.isArray(v) ? v.slice() : [v];
+  }
+
   function paidState(item, r) {
     const mk = r.start.slice(0, 7);
-    const picked = (item.picked || {})[mk];
-    if (picked) {
-      const e = r.outsAll.find(x => x.id === picked);
-      if (e) return { state: 'paid', entry: e, picked: true };
-    }
+    const amount = Number(item.amount) || 0;
+    const linked = linkedIds(item, mk).map(id => r.outsAll.find(x => x.id === id)).filter(Boolean);
+    const paidSum = linked.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const remaining = Math.max(0, Math.round((amount - paidSum) * 100) / 100);
+    const last = linked.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0] || null;
+    if (linked.length && remaining <= 0.5) return { state: 'paid', linked, paidSum, remaining: 0, last };
+    if (linked.length) return { state: 'partial', linked, paidSum, remaining, last };
+
+    /* nothing linked yet: suggest, never decide */
     const key = String(item.matchKey || item.name || '').trim().toLowerCase();
-    if (!key) return { state: 'pending' };
     const words = key.split(/\s+/).filter(w => w.length > 2);
-    const hits = r.outsAll.filter(e => {
-      const n = String(e.note || '').toLowerCase();
-      return n && (n.indexOf(key) > -1 || words.some(w => n.indexOf(w) > -1));
-    });
-    if (hits.length === 1) return { state: 'paid', entry: hits[0] };
-    if (hits.length > 1) {
-      const same = hits.filter(e => Math.abs((Number(e.amount) || 0) - (Number(item.amount) || 0)) < 0.5);
-      if (same.length === 1) return { state: 'paid', entry: same[0] };
-      return { state: 'ambiguous', options: hits };
-    }
-    /* nothing named like it: suggest, never decide. One entry in the period whose amount is exactly
-       the commitment's amount, and which no other commitment has claimed, is a strong candidate. */
     const taken = new Set();
     for (const f of (Array.isArray(r.fixed) ? r.fixed : [])) {
       if (!f || f.id === item.id) continue;
-      const st2 = paidStateShallow(f, r);
-      if (st2 && st2.state === 'paid' && st2.entry) taken.add(st2.entry.id);
+      linkedIds(f, mk).forEach(id => taken.add(id));
     }
-    const same = r.outsAll.filter(e => !taken.has(e.id) && Math.abs((Number(e.amount) || 0) - (Number(item.amount) || 0)) < 0.5);
-    if (same.length === 1) return { state: 'suggest', entry: same[0] };
-    return { state: 'pending' };
+    const free = r.outsAll.filter(e => !taken.has(e.id));
+    if (key) {
+      const named = free.filter(e => {
+        const n = String(e.note || '').toLowerCase();
+        return n && (n.indexOf(key) > -1 || words.some(w => n.indexOf(w) > -1));
+      });
+      if (named.length === 1) return { state: 'paid', linked: named, paidSum: Number(named[0].amount) || 0, remaining: Math.max(0, amount - (Number(named[0].amount) || 0)), last: named[0] };
+      if (named.length > 1) return { state: 'ambiguous', options: named, paidSum: 0, remaining: amount };
+    }
+    const exact = free.filter(e => Math.abs((Number(e.amount) || 0) - amount) < 0.5);
+    if (exact.length === 1) return { state: 'suggest', entry: exact[0], paidSum: 0, remaining: amount };
+    return { state: 'pending', paidSum: 0, remaining: amount };
   }
 
-  /* the name/description match only, without the amount suggestion - used to see what is already claimed */
-  function paidStateShallow(item, r) {
-    const mk = r.start.slice(0, 7);
-    const picked = (item.picked || {})[mk];
-    if (picked) {
-      const e = r.outsAll.find(x => x.id === picked);
-      if (e) return { state: 'paid', entry: e, picked: true };
-    }
-    const key = String(item.matchKey || item.name || '').trim().toLowerCase();
-    if (!key) return { state: 'pending' };
-    const words = key.split(/\s+/).filter(w => w.length > 2);
-    const hits = r.outsAll.filter(e => {
-      const n = String(e.note || '').toLowerCase();
-      return n && (n.indexOf(key) > -1 || words.some(w => n.indexOf(w) > -1));
+  /* every entry of the period he could point at, closest in amount first, then newest */
+  function candidates(item, r) {
+    const amount = Number(item.amount) || 0;
+    return r.outsAll.slice().sort((a, b) => {
+      const da = Math.abs((Number(a.amount) || 0) - amount), db = Math.abs((Number(b.amount) || 0) - amount);
+      if (Math.abs(da - db) > 0.5) return da - db;
+      return (a.date < b.date ? 1 : -1);
     });
-    if (hits.length === 1) return { state: 'paid', entry: hits[0] };
-    if (hits.length > 1) {
-      const sm = hits.filter(e => Math.abs((Number(e.amount) || 0) - (Number(item.amount) || 0)) < 0.5);
-      if (sm.length === 1) return { state: 'paid', entry: sm[0] };
-      return { state: 'ambiguous', options: hits };
-    }
-    return { state: 'pending' };
   }
 
   function paidLine(item, r) {
     const st = paidState(item, r);
+    let html = '';
     if (st.state === 'paid') {
-      return '<div class="planPaid ok">' + t('plPaidOn') + ' ' + st.entry.date + ' · ' + money(st.entry.amount) +
-        (st.picked ? ' · ' + t('plPicked') : '') + '</div>';
+      html = '<div class="planPaid ok">' + t('plPaidOn') + ' ' + (st.last ? st.last.date : '') + ' · ' + money(st.paidSum) + '</div>';
+    } else if (st.state === 'partial') {
+      html = '<div class="planPaid amb">' + t('plPartPaid') + ' ' + money(st.paidSum) + ' ' + t('plOfWord') + ' ' + money(item.amount) +
+        ' · ' + money(st.remaining) + ' ' + t('plStillLeft') + (st.last ? ' · ' + t('plLastPaid') + ' ' + st.last.date : '') + '</div>';
+    } else if (st.state === 'suggest') {
+      html = '<div class="planPaid amb">' + t('plIsThisIt') + ' ' + esc(st.entry.note || '') + ' · ' + money(st.entry.amount) + ' · ' + st.entry.date + '</div>' +
+        '<button class="linkbtn planAccept" data-accept-for="' + esc(item.id) + '" data-accept-entry="' + esc(st.entry.id) + '">' + t('plYesThisOne') + '</button>';
+    } else if (st.state === 'ambiguous') {
+      html = '<div class="planPaid amb">' + t('plAmbiguous') + ' ' + st.options.length + '</div>';
+    } else {
+      html = '<div class="planPaid pend">' + t('plPending') + '</div>';
     }
-    if (st.state === 'suggest') {
-      return '<div class="planPaid amb">' + t('plIsThisIt') + ' ' + esc(st.entry.note || '') + ' · ' + money(st.entry.amount) + ' · ' + st.entry.date +
-        '</div><button class="linkbtn planAccept" data-accept-for="' + esc(item.id) + '" data-accept-entry="' + esc(st.entry.id) + '">' + t('plYesThisOne') + '</button>';
-    }
-    if (st.state === 'ambiguous') {
-      return '<div class="planPaid amb">' + t('plAmbiguous') + ' ' + st.options.length + ' · ' + t('plChooseEntry') + '</div>' +
-        '<select class="inp planPick" data-pick-for="' + esc(item.id) + '"><option value="">' + t('plChooseEntry') + '</option>' +
-        st.options.map(e => '<option value="' + esc(e.id) + '">' + esc((e.note || '') + ' · ' + money(e.amount) + ' · ' + e.date) + '</option>').join('') +
+    /* the list: always there for anything not fully paid, so nothing depends on names or amounts */
+    if (st.state !== 'paid') {
+      const opts = candidates(item, r);
+      html += '<select class="inp planPick" data-pick-for="' + esc(item.id) + '"><option value="">' + t('plChooseEntry') + '</option>' +
+        opts.map(e => '<option value="' + esc(e.id) + '">' + esc((e.note || '') + ' · ' + money(e.amount) + ' · ' + e.date) + '</option>').join('') +
         '</select>';
     }
-    return '<div class="planPaid pend">' + t('plPending') + '</div>';
+    return html;
   }
 
   /* what is committed but has no entry yet: owed, and said plainly so it is never silently set aside */
@@ -318,7 +316,7 @@
       if (!(f.monthly || f.mk === r.start.slice(0, 7))) continue;
       const stf = paidState(f, r);
       if (stf.state === 'paid') continue;
-      owed += Number(f.amount) || 0; n++;
+      owed += Number(stf.remaining) || 0; n++;
     }
     return { owed, n };
   }
@@ -742,7 +740,9 @@
       const fixed = (window.UI.state.plan.fixed || []).map(f => {
         if (f.id !== id) return f;
         const picked = Object.assign({}, f.picked || {});
-        picked[mk] = entryId;
+        const cur = Array.isArray(picked[mk]) ? picked[mk].slice() : (picked[mk] ? [picked[mk]] : []);
+        if (cur.indexOf(entryId) < 0) cur.push(entryId);
+        picked[mk] = cur;
         return Object.assign({}, f, { picked });
       });
       await saveSettings({ fixed });
@@ -757,7 +757,9 @@
       const fixed = (window.UI.state.plan.fixed || []).map(f => {
         if (f.id !== id) return f;
         const picked = Object.assign({}, f.picked || {});
-        picked[mk] = entryId;
+        const cur = Array.isArray(picked[mk]) ? picked[mk].slice() : (picked[mk] ? [picked[mk]] : []);
+        if (cur.indexOf(entryId) < 0) cur.push(entryId);
+        picked[mk] = cur;
         return Object.assign({}, f, { picked });
       });
       await saveSettings({ fixed });
