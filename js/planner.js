@@ -499,7 +499,8 @@
     if (pm) pm.style.visibility = 'hidden';
     if (nm) nm.style.visibility = 'hidden';
 
-    let html = ledgerCard(r) + salaryCard(r) + respCard(r) + incomeCard(r) + budgetCard(r) + progressCard(r) + savingCard(r) + changesCard(r) + capsCard(r);
+    let html = '<div class="planTop"><button class="linkbtn planBack" id="plBack"><span class="arw">←</span> ' + t('plBack') + '</button></div>' +
+      ledgerCard(r) + salaryCard(r) + respCard(r) + incomeCard(r) + budgetCard(r) + progressCard(r) + savingCard(r) + changesCard(r) + capsCard(r);
     html += '<div class="card"><div class="accNote">' + t('plReadOnly') + '</div></div>';
     $('#view').innerHTML = html;
 
@@ -512,6 +513,13 @@
       window.UI.toast(t('saved'));
       await window.UI.refresh();
     });
+    const back = $('#plBack');
+    if (back) back.addEventListener('click', () => {
+      // back to where he came from; if he landed here directly, Home
+      if (window.UI.stack && window.UI.stack.length) window.UI.navBack();
+      else window.UI.setTab('home');
+    });
+
     const salSave = $('#plSalSave');
     if (salSave) {
       const mkIn = $('#plSalMk'), amtIn = $('#plSalAmt'), dateIn = $('#plSalDate');

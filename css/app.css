@@ -346,3 +346,8 @@ html,body{max-width:100%;overflow-x:hidden}
 .planAdd select.inp{flex:0 1 110px;min-width:80px}
 .planCatTop{flex-wrap:wrap}
 .planCatTop span,.planCatTop b{min-width:0;overflow-wrap:anywhere}
+
+.planTop{display:flex;align-items:center;margin:0 2px 8px;max-width:100%}
+.planBack{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:6px 2px;min-width:0}
+.planBack .arw{display:inline-block;font-size:16px;line-height:1}
+[dir="rtl"] .planBack .arw{transform:scaleX(-1)}
