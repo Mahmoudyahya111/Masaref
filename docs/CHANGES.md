@@ -294,3 +294,8 @@ not as a percentage. Undo: revert this commit.
 "If you stay inside your EGP 9,000 budget: you would save EGP 3,000" answered a question he did not ask and put a
 third saving figure on one screen. Removed; the planner keeps one saving number and the working behind it, and the
 daily budget card already says whether he is inside his budget. Undo: revert this commit.
+
+## v91 - the last card clears the round add button at 390 (25 Dec 2026)
+At 390 the floating add button sat on top of the last card on Home - the planner card's "Open the planner" was half
+covered. The page now reserves 104px at the bottom instead of 72px, so the last card scrolls clear of the button.
+Undo: revert this commit.
