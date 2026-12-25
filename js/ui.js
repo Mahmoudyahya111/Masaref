@@ -497,6 +497,10 @@
   /* ---------- add / edit sheet ---------- */
   let pendingReceipt = null;
   let editing = null;
+  /* the refund target chosen in the sheet. save() is a separate function, so the choice cannot live inside
+     openSheet - it did, and reading it from save() threw after the button was set to "Saving...", which is why
+     the save never came back. */
+  let refundChoice = null;
 
   const catKind = c => c.kind || 'out';
   function chipsHtml(dir, selected) {
@@ -666,7 +670,8 @@
     wireChips('#chips');
 
     /* ---------- refunds: which expense is this money coming back from ---------- */
-    let refundOf = exp && exp.refundOf ? exp.refundOf : null;
+    refundChoice = exp && exp.refundOf ? exp.refundOf : null;
+    const refundOf = () => refundChoice;
     const refundListEl = $('#refundList');
     const refundAmtEl = $('#refundAmt');
     const refundChosenEl = $('#refundChosen');
@@ -686,7 +691,7 @@
     }
     function paintChosen() {
       if (!refundChosenEl) return;
-      const target = state.expenses.find(x => x.id === refundOf);
+      const target = state.expenses.find(x => x.id === refundOf());
       refundChosenEl.textContent = target
         ? t('refundChosen').replace('{x}', money(target.amount)).replace('{c}', window.UI.catName(window.DB.catById(state.cats, target.cat))).replace('{d}', target.date)
         : '';
@@ -695,16 +700,16 @@
       if (!refundListEl) return;
       const rows = refundTargets();
       refundListEl.innerHTML = rows.map(e =>
-        '<button class="planPickRow' + (e.id === refundOf ? ' on' : '') + '" data-refund="' + esc(e.id) + '">' +
-          '<b class="nw">' + (e.id === refundOf ? '<span class="pk">✓</span>' : '') + money(e.amount) + '</b>' +
+        '<button class="planPickRow' + (e.id === refundOf() ? ' on' : '') + '" data-refund="' + esc(e.id) + '">' +
+          '<b class="nw">' + (e.id === refundOf() ? '<span class="pk">✓</span>' : '') + money(e.amount) + '</b>' +
           '<span class="pd">' + esc(e.date) + '</span>' +
           '<span class="pm"><span class="pc">' + esc(window.UI.catName(window.DB.catById(state.cats, e.cat))) + '</span>' +
           (String(e.note || '').trim() ? '<span class="pn">' + esc(String(e.note).trim()) + '</span>' : '') +
           (refunded(e.id) > 0 ? '<span class="po on">' + t('refundAlready') + ' ' + money(refunded(e.id)) + '</span>' : '') +
           '</span></button>').join('') || '<div class="progress" style="text-align:start;padding:8px 10px">' + t('refundNone') + '</div>';
       refundListEl.querySelectorAll('[data-refund]').forEach(b => b.addEventListener('click', () => {
-        refundOf = b.dataset.refund;
-        const target = state.expenses.find(x => x.id === refundOf);
+        refundChoice = b.dataset.refund;
+        const target = state.expenses.find(x => x.id === refundChoice);
         if (refundAmtEl && !String(refundAmtEl.value || '').trim() && target) {
           const left = Math.max(0, (Number(target.amount) || 0) - refunded(target.id));
           const amt = parseAmount($('#amt').value) || 0;
@@ -848,6 +853,10 @@
   }
 
   async function save(dir, account, toAccount) {
+    try { return await saveInner(dir, account, toAccount); }
+    finally { save._busy = false; }               // a throw must never leave the button stuck on "Saving..."
+  }
+  async function saveInner(dir, account, toAccount) {
     if (save._busy) return;                       // no double submit
     const btn = $('#saveBtn');
     const amt = parseAmount($('#amt').value);
@@ -870,9 +879,9 @@
     };
     if (dir === 'in' && (catEl ? catEl.dataset.cat : '') === 'refund') {
       const refAmt = parseAmount(($('#refundAmt') || {}).value) || amt;
-      const target = refundOf ? state.expenses.find(x => x.id === refundOf) : null;
-      row.refundOf = refundOf || null;
-      row.refundAmount = refundOf ? Math.min(refAmt, (target && target.amount) || refAmt) : null;
+      const target = refundChoice ? state.expenses.find(x => x.id === refundChoice) : null;
+      row.refundOf = refundChoice || null;
+      row.refundAmount = refundChoice ? Math.min(refAmt, (target && target.amount) || refAmt) : null;
     }
     let saved;
     if (editing) {

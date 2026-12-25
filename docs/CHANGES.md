@@ -339,3 +339,9 @@ listing refunds that are not yet attached. Undo: revert this commit.
 A fully refunded expense appeared in the picker as "EGP 0", which reads as if it never cost anything. The picker now
 lists the original amounts and tags an expense that already came back with "already refunded EGP X", and the refunded
 amount defaults to what is still un-refunded. Undo: revert this commit.
+
+## v99 - the refund save no longer hangs (25 Dec 2026)
+The chosen refund target was held in a variable inside openSheet, but save() is a separate function, so reading it
+from save() threw a ReferenceError after the button had been set to "Saving...". The entry never saved and the button
+never came back. The choice now lives at module scope, and the save path runs inside try/finally so no error can leave
+the button pending again. Undo: revert this commit.
