@@ -332,12 +332,20 @@
        shouting under every row is what made the screen hard to read, and a matched row already has its answer. */
     {
       const opts = candidates(item, r);
-      const nameOf = e => String(e.note || '').trim() || window.UI.catName(window.DB.catById(window.UI.state.cats, e.cat));
+      /* every row says what it is: the amount, the date, the category it is filed under, and his comment when
+         he wrote one. A row with only an amount is useless exactly when he left no comment. */
+      const catNameOf = e => {
+        if (!e.cat) return t('plNoCat');
+        const c = window.DB.catById(window.UI.state.cats, e.cat);
+        return (c && c.id !== 'other') || (c && e.cat === 'other') ? window.UI.catName(c) : t('plNoCat');
+      };
       html += '<details class="planPickWrap"><summary>' + (st.state === 'paid' || st.state === 'partial' ? t('plPickOther') : t('plChooseEntry')) + '</summary>' +
         '<div class="planPickList">' + opts.map(e =>
           '<button class="planPickRow" data-pick-for="' + esc(item.id) + '" data-pick-entry="' + esc(e.id) + '">' +
             '<b class="nw">' + money(e.amount) + '</b><span class="pd">' + esc(e.date) + '</span>' +
-            '<span class="pn">' + esc(nameOf(e)) + '</span></button>').join('') +
+            '<span class="pm"><span class="pc">' + esc(catNameOf(e)) + '</span>' +
+            (String(e.note || '').trim() ? '<span class="pn">' + esc(String(e.note).trim()) + '</span>' : '') +
+            '</span></button>').join('') +
         '</div></details>';
     }
     return html;

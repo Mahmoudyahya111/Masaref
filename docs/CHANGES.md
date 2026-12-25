@@ -187,3 +187,7 @@ tell him two different stories. The card's remaining figure, its per-day allowan
 on-track state now all use the same variable figure the planner uses (Planner.varSpentFor), with one quiet note
 naming what is out of it. The commitment entry list is a collapsed line ("pick a different entry") that opens on a
 press; nothing renders under a commitment until he asks. Undo: revert this commit.
+
+## v72 - every picker row says what it is (25 Dec 2026)
+Each entry in the commitment picker now carries its category on the second line, with his comment after it when he
+wrote one, and "no category" when the entry has none - so a row is never just an amount and a date. Undo: revert.
