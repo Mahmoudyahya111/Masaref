@@ -269,6 +269,7 @@
         html += '<br>' + t('plConvertDiff') + ' ' + money(conv) + (diff === 0 ? '' : ' (' + (diff > 0 ? '+' : '') + money(diff) + ')') + ' · ' + t('plEntryWins');
       }
       html += '</div>';
+      html += '<button class="btn ghost sm" id="plAddSalary" style="margin-top:8px">' + t('plAddIncome') + '</button>';
     } else if (r.incomeSrc === 'set') {
       html += '<div class="planStored">' + t('plNoIncomeEntry') + ' ' + money(r.income) + '</div>';
     } else {
@@ -454,6 +455,8 @@
     if (incRate && !incRate.value && !fx.rate && !fx.busy && !fx.err) {
       fetchRate().then(() => render());       // fetch once, then show what came back
     }
+    const addSalary = $('#plAddSalary');
+    if (addSalary) addSalary.addEventListener('click', () => window.UI.openSheet(null, 'in'));
     const retry = $('#plRateRetry');
     if (retry) retry.addEventListener('click', async () => {
       fx = { rate: 0, at: '', src: '', err: '', busy: false, amt: fx.amt, ccy: fx.ccy };

@@ -503,13 +503,13 @@
     if (e.type === 'plan') { setTab('home'); return; }
   });
 
-  function openSheet(exp) {
+  function openSheet(exp, startDir) {
     editing = exp || null;
     pendingReceipt = null;
     const s = $('#sheet');
     const amount = exp ? exp.amount : '';
     const date = exp ? exp.date : window.DB.todayStr();
-    let dir0 = exp ? (exp.dir || 'out') : 'out';
+    let dir0 = exp ? (exp.dir || 'out') : (startDir || 'out');
     const accs = activeAccounts();
     let acc = exp ? (exp.account || (accs[0] && accs[0].id)) : (window.UI.state.lastAccount || (accs[0] && accs[0].id));
     let toAcc = exp && exp.toAccount ? exp.toAccount : (accs.find(a => a.id !== acc) || {}).id;
