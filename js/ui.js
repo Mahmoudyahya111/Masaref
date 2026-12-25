@@ -165,6 +165,14 @@
     const ended = today > sp.end;
     const daysLeft = Math.max(0, sp.days - elapsed);
 
+    /* what a payment is called when he wrote no comment: its category, never an empty gap */
+    function entryLabel(e) {
+      if (!e) return '';
+      const note = String(e.note || '').trim();
+      if (note) return note;
+      const c = window.DB.catById(state.cats || [], e.cat);
+      return c ? window.UI.catName(c) : '';
+    }
     const pill = (txt, cls) => '<span class="budPill ' + cls + '">' + txt + '</span>';
     let status = '', pace = '', paceCls = 'ok';
 
@@ -191,7 +199,7 @@
       if (tooYoung || tooLumpy) {
         paceCls = 'ok';
         pace = t('plGuardSpent') + ' ' + money(spent) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') +
-          (vs && vs.biggest ? ' · ' + t('plGuardBiggest') + ' ' + money(vs.biggest.amount) + ' · ' + (vs.biggest.note || '') + ' · ' + vs.biggest.date : '') +
+          (vs && vs.biggest ? ' · ' + t('plGuardBiggest') + ' ' + money(vs.biggest.amount) + ' · ' + entryLabel(vs.biggest) + ' · ' + vs.biggest.date : '') +
           ' · ' + (tooYoung ? t('plGuardEarly') : t('plGuardLumpy') + ' ' + Math.round(vs.lumpShare * 100) + '%') + '.';
       } else if (pacePerDay > 0 && total / pacePerDay <= sp.days) {
         const runDay = Math.ceil(total / pacePerDay);      // day number it runs out

@@ -271,3 +271,7 @@ the dominating payment's share, and missing income - so "too early to project" c
 things at once. The largest-payment line names the category when he wrote no comment, instead of printing a gap.
 The commitments note under "spent in the period" now takes its figure from the same computation as the guard line,
 so the two can never disagree again. Undo: revert this commit.
+
+## v87 - the largest-payment line names the category (25 Dec 2026)
+v86 fixed the label inside the planner but the daily budget card has its own copy of the line, so it still printed
+"EGP 1,200 · · 2026-12-22" for an entry with no comment. It now prints the category there too. Undo: revert.
