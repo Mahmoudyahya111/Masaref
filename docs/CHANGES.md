@@ -1,5 +1,36 @@
 # Changes
 
+## 2026-12-25 - his monthly responsibilities, and the subtraction on screen (v35)
+
+His words (voice note): "a section where I type in manually like monthly responsibilities that I have to pay ...
+if my salary is X and I'm expected that some payments are fixed ... according to that, how much can I spend
+according to the previous month's expenditure? After calculating that, how much would be saved?"
+
+**Where:** `js/planner.js` - two new cards on the planner screen, `respCard()` and `ledgerCard()`, plus
+`planFixed` as a new settings key (a list of `{id, name, amount, monthly, mk}`).
+
+**The responsibilities:** he types a name and an amount and marks it "every month" with his own switch - the
+app never guesses that from the name. An item he marks counts in every month; one he does not counts only in
+the month he added it. He can flip the switch or remove an item, and a removal says plainly that his entries
+are untouched.
+
+**The subtraction, in this order:** money in this month; fixed monthly responsibilities; what is left to
+spend; last month's spending; the saving if this month looks like last month. Each line carries a tag -
+"your records" for the two that come from his entries, "you typed this" for the two he entered - so he can see
+which numbers are his records and which are his own typing.
+
+**No double counting:** last month's spending is used exactly as recorded, so a rent he logged as an entry is
+already inside it and the fixed list is not taken out a second time. The card says that in one line.
+
+**Not enough to say:** no income recorded and none set, or no spending last month - each gets its own sentence
+instead of a number. The pace-based saving (his own daily rate) still shows beside it when the month has
+enough recorded.
+
+**Undo:** delete the `ledgerCard(r) + respCard(r) +` part of the `html` line in `Planner.render`, and the
+handlers below it. The `planFixed` key can stay; nothing else reads it.
+
+**Not touched:** no stored entry, no setting of his.
+
 ## 2026-12-25 - the saving figure sits inside his daily budget card (v34)
 
 His words: "I meant also the cirrent daily budget needs to see how much spent in a day and according to that

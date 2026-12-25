@@ -18,13 +18,15 @@
     return {
       monthly: Number(await window.DB.get('planMonthly', 0)) || 0,
       income: Number(await window.DB.get('planIncome', 0)) || 0,
-      cats: (await window.DB.get('planCats', {})) || {}
+      cats: (await window.DB.get('planCats', {})) || {},
+      fixed: (await window.DB.get('planFixed', [])) || []
     };
   }
   async function saveSettings(s) {
     if (s.monthly !== undefined) await window.DB.set('planMonthly', Number(s.monthly) || 0);
     if (s.income !== undefined) await window.DB.set('planIncome', Number(s.income) || 0);
     if (s.cats !== undefined) await window.DB.set('planCats', s.cats || {});
+    if (s.fixed !== undefined) await window.DB.set('planFixed', s.fixed || []);
   }
 
   /* Same classification the rest of the app uses: a transfer between his own pots is not spending. */
@@ -76,9 +78,17 @@
     const savingsAtBudget = (income > 0 && budget > 0) ? income - budget : null;
     const enough = spent > 0 && sp.outs.length >= 5 && elapsed >= 5;
     const catRows = byCat(sp.outs, cats);
+    const fixed = Array.isArray(plan.fixed) ? plan.fixed : [];
+    const fixedMonthly = fixed.filter(f => f && f.monthly).reduce((a, f) => a + (Number(f.amount) || 0), 0);
+    const fixedThisMonth = fixed.filter(f => f && (f.monthly || f.mk === mk)).reduce((a, f) => a + (Number(f.amount) || 0), 0);
+    const last = monthSplit(expenses, window.DB.shiftMonth(mk, -1));
+    const lastSpent = sum(last.outs);
     return {
       mk, dim, isNow, isPast, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, budget,
-      rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: sp.outs.length
+      rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: sp.outs.length,
+      fixed, fixedMonthly, fixedThisMonth, lastSpent,
+      canSpend: income > 0 ? income - fixedThisMonth : null,
+      savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null
     };
   }
 
@@ -144,6 +154,53 @@
         t('plDaysWord') + ' = ' + money(r.rate) + ' ' + t('plPerDayIs') +
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
         (r.isPast ? ' · ' + t('plPastShort') : '') + '</div>';
+  }
+
+  /* ---------- the responsibilities he types in, and the subtraction ---------- */
+  function tag(txt, kind) { return '<span class="planTag ' + kind + '">' + txt + '</span>'; }
+
+  function respCard(r) {
+    const items = r.fixed;
+    let html = '<div class="card"><h3>' + t('plRespTitle') + '</h3>' +
+      '<div class="progress" style="text-align:start">' + t('plRespHint') + '</div>';
+    if (!items.length) html += '<div class="accNote">' + t('plRespEmpty') + '</div>';
+    for (const f of items) {
+      html += '<div class="planResp"><div class="planRespMain"><b>' + esc(f.name || t('plRespName')) + '</b>' +
+        '<small>' + money(f.amount) + (f.monthly ? ' · ' + t('plRespPerMonth') : '') + '</small></div>' +
+        '<button class="linkbtn planToggle ' + (f.monthly ? 'on' : '') + '" data-fmonthly="' + esc(f.id) + '">' +
+        (f.monthly ? '✓ ' : '') + t('plRespMonthly') + '</button>' +
+        '<button class="linkbtn planDel" data-fdel="' + esc(f.id) + '" aria-label="' + t('plRespRemove') + '">✕</button></div>';
+    }
+    html += '<div class="planAdd"><input id="plFName" class="inp" placeholder="' + t('plRespName') + '">' +
+      '<input id="plFAmt" class="inp" inputmode="decimal" placeholder="' + t('plRespAmount') + '">' +
+      '<button class="btn sm" id="plFAdd">' + t('plRespAdd') + '</button></div>' +
+      '<label class="planCheck"><input type="checkbox" id="plFMonthly" checked> ' + t('plRespMonthly') + '</label>' +
+      '</div>';
+    return html;
+  }
+
+  function ledgerCard(r) {
+    const money2 = n => (n == null ? '—' : money(n));
+    let html = '<div class="card"><h3>' + t('plLedgerTitle') + '</h3>';
+    const line = (label, value, tagHtml, cls) => '<div class="planStep planLedger"><span>' + label + ' ' + (tagHtml || '') + '</span>' +
+      '<b class="' + (cls || '') + '">' + value + '</b></div>';
+
+    html += line(t('plLdIncome'), r.income > 0 ? money(r.income) : '—',
+      tag(r.incomeSrc === 'recorded' ? t('plTagRecords') : (r.incomeSrc === 'set' ? t('plTagTyped') : ''), r.incomeSrc === 'recorded' ? 'rec' : 'typed'));
+    html += line(t('plLdFixed'), money(r.fixedThisMonth), r.fixedThisMonth ? tag(t('plTagTyped'), 'typed') : '', '');
+    html += line(t('plLdCanSpend'), money2(r.canSpend), '', 'down');
+    if (r.lastSpent > 0) {
+      html += line(t('plLdLast'), money(r.lastSpent), tag(t('plTagRecords'), 'rec'), '');
+      html += line(t('plLdSaving'), money2(r.savingAtLast), '', r.savingAtLast != null && r.savingAtLast < 0 ? 'up' : 'down');
+    } else {
+      html += '<div class="accNote">' + t('plLdNoLast') + '</div>';
+    }
+    if (r.savings !== null && r.enough && r.isNow) {
+      html += line(t('plLdPace'), money(r.savings - r.fixedThisMonth), '', (r.savings - r.fixedThisMonth) < 0 ? 'up' : 'down');
+    }
+    if (r.incomeSrc === 'none') html += '<div class="accNote up">' + t('plIncomeNone') + '</div>';
+    html += '<div class="accNote">' + t('plLdNote') + '</div></div>';
+    return html;
   }
 
   /* ---------- the planner screen ---------- */
@@ -282,7 +339,7 @@
     if (pm) pm.style.visibility = 'visible';
     if (nm) nm.style.visibility = 'visible';
 
-    let html = budgetCard(r) + progressCard(r) + savingCard(r) + changesCard(r) + capsCard(r);
+    let html = ledgerCard(r) + respCard(r) + budgetCard(r) + progressCard(r) + savingCard(r) + changesCard(r) + capsCard(r);
     html += '<div class="card"><div class="accNote">' + t('plReadOnly') + '</div></div>';
     $('#view').innerHTML = html;
 
@@ -295,6 +352,32 @@
       window.UI.toast(t('saved'));
       await window.UI.refresh();
     });
+    const addF = $('#plFAdd');
+    if (addF) addF.addEventListener('click', async () => {
+      const name = ($('#plFName').value || '').trim();
+      const amt = parseFloat(String($('#plFAmt').value || '0').replace(/[^\d.-]/g, '')) || 0;
+      if (!name || amt <= 0) { window.UI.toast(t('plRespNeedBoth')); return; }
+      const fixed = (window.UI.state.plan.fixed || []).slice();
+      fixed.push({ id: 'f' + Date.now().toString(36), name, amount: amt, monthly: !!$('#plFMonthly').checked, mk: r.mk });
+      await saveSettings({ fixed });
+      window.UI.state.plan = await settings();
+      window.UI.toast(t('saved'));
+      await window.UI.refresh();
+    });
+    document.querySelectorAll('[data-fmonthly]').forEach(b => b.addEventListener('click', async () => {
+      const fixed = (window.UI.state.plan.fixed || []).map(f => f.id === b.dataset.fmonthly ? Object.assign({}, f, { monthly: !f.monthly }) : f);
+      await saveSettings({ fixed });
+      window.UI.state.plan = await settings();
+      await window.UI.refresh();
+    }));
+    document.querySelectorAll('[data-fdel]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm(t('plRespRemoveConfirm'))) return;
+      const fixed = (window.UI.state.plan.fixed || []).filter(f => f.id !== b.dataset.fdel);
+      await saveSettings({ fixed });
+      window.UI.state.plan = await settings();
+      window.UI.refresh();
+    }));
+
     const cb = $('#plSaveCaps');
     if (cb) cb.addEventListener('click', async () => {
       const caps = {};
