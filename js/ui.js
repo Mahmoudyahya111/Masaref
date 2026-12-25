@@ -618,6 +618,14 @@
       '<div id="catBlock" style="' + (dir0 === 'move' ? 'display:none' : '') + '"><label class="f">' + t('category') + '</label>' +
       '<div class="chips" id="chips">' + chipsHtml(dir0, cat) + '</div></div>' +
       '<div id="moveHint" class="progress" style="' + (dir0 === 'move' ? '' : 'display:none') + '">' + t('transferHint') + '</div>' +
+      '<div id="refundBlock" style="display:none">' +
+        '<label class="f">' + t('refundOf') + '</label>' +
+        '<input id="refundFilter" class="inp" placeholder="' + t('refundFilterHint') + '">' +
+        '<div class="planPickList" id="refundList"></div>' +
+        '<label class="f">' + t('refundAmountLabel') + '</label>' +
+        '<input id="refundAmt" class="inp" inputmode="decimal" placeholder="' + t('refundAmountHint') + '">' +
+        '<div class="progress" id="refundChosen" style="text-align:start;margin:4px 0 0;font-size:11.5px"></div>' +
+      '</div>' +
       '<label class="f">' + t('date') + '</label>' +
       '<input id="date" class="inp" type="date" value="' + date + '">' +
       '<label class="f">' + t('note') + '</label>' +
@@ -657,6 +665,61 @@
     };
     wireChips('#chips');
 
+    /* ---------- refunds: which expense is this money coming back from ---------- */
+    let refundOf = exp && exp.refundOf ? exp.refundOf : null;
+    const refundListEl = $('#refundList');
+    const refundAmtEl = $('#refundAmt');
+    const refundChosenEl = $('#refundChosen');
+    const isRefundCat = () => dir0 === 'in' && (($('#chips .chip.on') || {}).dataset || {}).cat === 'refund';
+    function refundTargets() {
+      const q = String(($('#refundFilter') || {}).value || '').trim().toLowerCase();
+      const netted = window.Planner && window.Planner.netExpenses ? window.Planner.netExpenses(state.expenses) : state.expenses;
+      const rows = netted.filter(isOut).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+      if (!q) return rows.slice(0, 60);
+      return rows.filter(e => {
+        const label = (window.UI.catName(window.DB.catById(state.cats, e.cat)) || '').toLowerCase();
+        return String(e.amount).indexOf(q) > -1 || label.indexOf(q) > -1 || String(e.date).indexOf(q) > -1 || String(e.note || '').toLowerCase().indexOf(q) > -1;
+      }).slice(0, 60);
+    }
+    function paintChosen() {
+      if (!refundChosenEl) return;
+      const target = state.expenses.find(x => x.id === refundOf);
+      refundChosenEl.textContent = target
+        ? t('refundChosen').replace('{x}', money(target.amount)).replace('{c}', window.UI.catName(window.DB.catById(state.cats, target.cat))).replace('{d}', target.date)
+        : '';
+    }
+    function paintRefundList() {
+      if (!refundListEl) return;
+      const rows = refundTargets();
+      refundListEl.innerHTML = rows.map(e =>
+        '<button class="planPickRow' + (e.id === refundOf ? ' on' : '') + '" data-refund="' + esc(e.id) + '">' +
+          '<b class="nw">' + (e.id === refundOf ? '<span class="pk">✓</span>' : '') + money(e.amount) + '</b>' +
+          '<span class="pd">' + esc(e.date) + '</span>' +
+          '<span class="pm"><span class="pc">' + esc(window.UI.catName(window.DB.catById(state.cats, e.cat))) + '</span>' +
+          (String(e.note || '').trim() ? '<span class="pn">' + esc(String(e.note).trim()) + '</span>' : '') +
+          '</span></button>').join('') || '<div class="progress" style="text-align:start;padding:8px 10px">' + t('refundNone') + '</div>';
+      refundListEl.querySelectorAll('[data-refund]').forEach(b => b.addEventListener('click', () => {
+        refundOf = b.dataset.refund;
+        const target = state.expenses.find(x => x.id === refundOf);
+        if (refundAmtEl && !String(refundAmtEl.value || '').trim()) {
+          const amt = parseAmount($('#amt').value) || 0;
+          refundAmtEl.value = String(Math.min(amt || (target ? target.amount : 0), target ? target.amount : amt) || '');
+        }
+        paintRefundList();
+      }));
+      paintChosen();
+    }
+    function showRefundBlock() {
+      const blk = $('#refundBlock');
+      if (!blk) return;
+      const on = isRefundCat();
+      blk.style.display = on ? '' : 'none';
+      if (on) paintRefundList();
+    }
+    wireChips('#chips', () => showRefundBlock());
+    if ($('#refundFilter')) $('#refundFilter').addEventListener('input', paintRefundList);
+    showRefundBlock();
+
     s.querySelectorAll('#accChips [data-acc]').forEach(b => b.addEventListener('click', () => {
       s.querySelectorAll('#accChips [data-acc]').forEach(x => x.classList.remove('on'));
       b.classList.add('on'); acc = b.dataset.acc;
@@ -688,7 +751,8 @@
       if (d !== 'move') {
         const first = state.cats.filter(c => catKind(c) === d)[0];
         $('#chips').innerHTML = chipsHtml(d, first ? first.id : null);
-        wireChips('#chips');
+        wireChips('#chips', () => showRefundBlock());
+        showRefundBlock();
       }
     }));
 
@@ -799,6 +863,12 @@
       date: dateVal,
       once: dir === 'out' && !!(document.querySelector('#onceChk') || {}).checked
     };
+    if (dir === 'in' && (catEl ? catEl.dataset.cat : '') === 'refund') {
+      const refAmt = parseAmount(($('#refundAmt') || {}).value) || amt;
+      const target = refundOf ? state.expenses.find(x => x.id === refundOf) : null;
+      row.refundOf = refundOf || null;
+      row.refundAmount = refundOf ? Math.min(refAmt, (target && target.amount) || refAmt) : null;
+    }
     let saved;
     if (editing) {
       saved = await window.DB.putExpense(Object.assign({}, editing, row));

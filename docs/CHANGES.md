@@ -328,3 +328,9 @@ the normal case. The refunded expense's cost falls by that amount (fully refunde
 and the plan fall with it; the refund itself never counts as income and never enters the period total. Nothing is
 deleted or rewritten - the refund is its own entry and the link changes the arithmetic. An unlinked refund stays out
 of income and can be attached later. Undo: revert this commit.
+
+## v97 - v96 carried the note but not the code; this is the refund code (25 Dec 2026)
+The v96 commit landed only its CHANGES entry - the code patch aborted on a failed anchor - so no refund code shipped
+in it. This commit carries the actual change: the "Refund of" picker on a Received entry in the Refund category, the
+link carrying an amount, the refunded expense's cost falling by that amount, refunds kept out of income, and a note
+listing refunds that are not yet attached. Undo: revert this commit.

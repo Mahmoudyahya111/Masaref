@@ -107,6 +107,9 @@
     const pool = expenses.filter(e => !isIn(e) && inRange(e, start, end));
     const outs = outsAll.filter(e => (e.date || '') <= upto);
     const ins = expenses.filter(e => isIn(e) && !isRefund(e) && inRange(e, start, upto));
+    /* refunds that name no expense: kept out of income, and flagged so he can attach them later */
+    const refundsAll = expensesRaw.filter(isRefund);
+    const refundsUnmatched = refundsAll.filter(e => !e.refundOf);
     const spent = sum(outs), incomeIn = sum(ins);
     /* a payment matched to a fixed commitment is a monthly cost, already counted once as a commitment:
        it must not enter the daily rate and must not be projected forward */
@@ -176,7 +179,7 @@
     return {
       start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, nearIncome, budget,
       rate, projected, savings, savingsNoLump, projectedNoLump, rateNoLump, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
-      fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, pool, varSpent, rhythmSpent, matchedIds, rate, matchedCount: matchedIds.size,
+      refundsUnmatched, refundsUnmatchedSum: sum(refundsUnmatched), fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, pool, varSpent, rhythmSpent, matchedIds, rate, matchedCount: matchedIds.size,
       biggest, lumpShare, tooYoung, tooLumpy, canProject,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
@@ -542,6 +545,7 @@
     }
     const pend = pendingTotal(r);
     if (pend.owed > 0) html += '<div class="accNote">' + t('plOwed') + ' ' + money(pend.owed) + ' (' + pend.n + ') · ' + t('plOwedNote') + '</div>';
+    if (r.refundsUnmatched && r.refundsUnmatched.length) html += '<div class="accNote">' + t('plRefundUnmatched') + ' ' + money(r.refundsUnmatchedSum) + ' (' + r.refundsUnmatched.length + ') · ' + t('plRefundUnmatchedNote') + '</div>';
     if (r.incomeSrc === 'none') html += '<div class="accNote">' + t('plIncomeNone') +
       (r.nearIncome ? ' ' + t('plIncomeNearest').replace('{x}', money(r.nearIncome.amount)).replace('{d}', r.nearIncome.date) : '') + '</div>';
     html += '<div class="accNote">' + t('plLdNote') + '</div></div>';
