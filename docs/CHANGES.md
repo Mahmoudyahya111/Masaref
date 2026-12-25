@@ -299,3 +299,11 @@ daily budget card already says whether he is inside his budget. Undo: revert thi
 At 390 the floating add button sat on top of the last card on Home - the planner card's "Open the planner" was half
 covered. The page now reserves 104px at the bottom instead of 72px, so the last card scrolls clear of the button.
 Undo: revert this commit.
+
+## v92 - "no income" says what it found, and Settings shows the build (25 Dec 2026)
+His income entry is correct (Received, 56,731, category Salary, 2026-12-20 - the period's first day) and the app
+finds it: pressed on v91 with exactly that entry, the planner reads "Found the salary entry you recorded: EGP 56,731
+· 2026-12-20" and the saving comes out at 14,745.85. So the period start is inclusive and the income lookup works.
+To make a case like his diagnosable from the screen instead of by guesswork: when no income is found, the card now
+names the nearest income entry it did see and says it is outside the period. Settings now prints the app version, so
+"which build are you on" is answerable from his phone. Undo: revert this commit.

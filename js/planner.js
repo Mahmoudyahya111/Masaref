@@ -115,6 +115,13 @@
     }
     const income = ins.length ? incomeIn : (carry ? (Number(carry.amount) || 0) : (Number(plan.income) || 0));
     const incomeSrc = ins.length ? 'recorded' : (carry ? 'carry' : (Number(plan.income) > 0 ? 'set' : 'none'));
+    /* when no income is found, say what the nearest income entry actually is - that is the difference between
+       "you recorded nothing" and "your entry is one day outside the period" */
+    let nearIncome = null;
+    if (!ins.length) {
+      const anyIn = expenses.filter(isIn).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+      nearIncome = anyIn[0] || null;
+    }
     const incomeFrom = carry ? carry.date : '';
     const recordedNotAdded = 0;
     const budget = plan.monthly || 0;
@@ -133,7 +140,7 @@
     const prevEnd = dadd(start, -1), prevStart = dadd(prevEnd, -(days - 1));
     const lastSpent = expenses.filter(e => isOut(e) && inRange(e, prevStart, prevEnd)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     return {
-      start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, budget,
+      start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, nearIncome, budget,
       rate, projected, savings, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
       fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, pool, varSpent, rhythmSpent, matchedIds, rate, matchedCount: matchedIds.size,
       biggest, lumpShare, tooYoung, tooLumpy, canProject,
@@ -204,7 +211,8 @@
 
     if (r.incomeSrc === 'none') {
       return row(t('plSaveNow'), '<span class="budEmpty">' + t('plNoIncomeShort') + '</span>') +
-        '<div class="accNote">' + t('plIncomeNone') + '</div>';
+        '<div class="accNote">' + t('plIncomeNone') +
+        (r.nearIncome ? ' ' + t('plIncomeNearest').replace('{x}', money(r.nearIncome.amount)).replace('{d}', r.nearIncome.date) : '') + '</div>';
     }
     if (r.savings === null && r.isNow) {
       return row(t('plSaveNow'), '<span class="budEmpty">' + t('plTooEarly') + '</span>') +
@@ -483,7 +491,8 @@
     }
     const pend = pendingTotal(r);
     if (pend.owed > 0) html += '<div class="accNote">' + t('plOwed') + ' ' + money(pend.owed) + ' (' + pend.n + ') · ' + t('plOwedNote') + '</div>';
-    if (r.incomeSrc === 'none') html += '<div class="accNote">' + t('plIncomeNone') + '</div>';
+    if (r.incomeSrc === 'none') html += '<div class="accNote">' + t('plIncomeNone') +
+      (r.nearIncome ? ' ' + t('plIncomeNearest').replace('{x}', money(r.nearIncome.amount)).replace('{d}', r.nearIncome.date) : '') + '</div>';
     html += '<div class="accNote">' + t('plLdNote') + '</div></div>';
     return html;
   }
