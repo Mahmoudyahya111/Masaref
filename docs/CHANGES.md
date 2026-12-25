@@ -244,3 +244,11 @@ one-time spread above the carry. Nothing else changed. Undo: revert this commit.
 The strings added in v80 were missing a comma in each language, which is a syntax error for the whole i18n file, so
 the app was broken for about two minutes. Commas added; every build now runs node --check on the changed files first.
 Undo: revert this commit.
+
+## v83 - an entry can become a monthly commitment (25 Dec 2026)
+The entry sheet has a "Monthly commitment" switch beside "One-time payment". Switched on, the entry joins the
+commitments list with its name taken from the comment (or the category) and its amount from the entry, already
+linked to that entry, so it reads paid on its date and the same category matches it in later periods. The switch is
+filled from storage when the sheet opens, so it never shows off for a commitment that exists. Switched off, he is
+asked first, in plain words, and only the commitment goes away: the entry is never changed or deleted.
+The "Add" form stays for a commitment he owes and has not recorded yet. Undo: revert this commit.

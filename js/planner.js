@@ -280,6 +280,7 @@
     return d[m][n];
   }
   function catIdsFor(item) {
+    if (item && item.fromEntry) return [];          // born from one entry: that entry is its payment, not its category
     const want = norm(item.name);
     if (!want) return [];
     const cats = window.UI.state.cats || [];

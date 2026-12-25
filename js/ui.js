@@ -606,6 +606,9 @@
       '<label class="planCheck" id="onceBlock" style="margin:8px 0 2px' + (dir0 === 'move' ? ';display:none' : '') + '">' +
         '<input type="checkbox" id="onceChk"' + (exp && exp.once ? ' checked' : '') + '> ' + t('plOnce') + '</label>' +
       '<div class="progress" id="onceHint" style="text-align:start;margin:0 0 6px;font-size:11.5px' + (exp && exp.once ? '' : ';display:none') + '">' + t('plOnceHint') + '</div>' +
+      '<label class="planCheck" id="commitBlock" style="margin:0 0 2px' + (dir0 === 'move' ? ';display:none' : '') + '">' +
+        '<input type="checkbox" id="commitChk"' + (exp && (window.UI.state.plan ? ((window.UI.state.plan.fixed || []).some(f => f && f.fromEntry === exp.id)) : false) ? ' checked' : '') + '> ' + t('plIsCommitment') + '</label>' +
+      '<div class="progress" style="text-align:start;margin:0 0 6px;font-size:11.5px">' + t('plIsCommitmentHint') + '</div>' +
       '<div id="recBlock" style="' + (dir0 === 'move' ? 'display:none' : '') + '">' +
       '<label class="f">' + t('receipt') + '</label>' +
       '<div class="recWrap"><div class="recBox" id="recBox">' + t('addPhoto') + '</div>' +
@@ -783,6 +786,29 @@
     } else {
       saved = await window.DB.addExpense(Object.assign({ source: 'manual' }, row, { ts: Date.now() }));
     }
+    /* a monthly commitment can be born from the entry itself: no second form, no number typed twice */
+    try {
+      const chk = document.querySelector('#commitChk');
+      const want = row.dir === 'out' && !!(chk && chk.checked);
+      const fixed = (await window.DB.get('planFixed', [])) || [];
+      const existing = fixed.find(f => f && f.fromEntry === saved.id);
+      const mk = (saved.date || '').slice(0, 7);
+      const name = (row.note || window.UI.catName(window.DB.catById(state.cats, row.cat)) || '').trim();
+      if (want) {
+        if (existing) { existing.name = name; existing.amount = saved.amount; }
+        else {
+          const picked = {};
+          picked[mk] = [saved.id];
+          fixed.push({ id: 'fe-' + saved.id, name, amount: saved.amount, monthly: true, mk, fromEntry: saved.id, picked });
+        }
+        await window.DB.set('planFixed', fixed);
+      } else if (existing) {
+        /* his payment stays exactly as it is - only the commitment stops existing, and he is told first */
+        if (confirm(t('plCommitRemoveConfirm').replace('{n}', existing.name))) {
+          await window.DB.set('planFixed', fixed.filter(f => f !== existing));
+        }
+      }
+    } catch (e) {}
     if (pendingReceipt) {
       await window.DB.putReceipt(saved.id, pendingReceipt);
       await window.DB.putExpense(Object.assign({}, saved, { receiptId: saved.id }));
