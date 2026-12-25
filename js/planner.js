@@ -262,13 +262,8 @@
 
     /* the figure he recorded is the one the projection uses; this line only shows the difference */
     if (r.incomeSrc === 'recorded') {
-      html += '<div class="planStored">' + t('plEntryIsTruth') + ' <b>' + money(r.income) + '</b>';
-      if (amt > 0 && ccy === 'USD' && draftRate > 0) {
-        const conv = Math.round(amt * draftRate * 100) / 100;
-        const diff = Math.round((conv - r.income) * 100) / 100;
-        html += '<br>' + t('plConvertDiff') + ' ' + money(conv) + (diff === 0 ? '' : ' (' + (diff > 0 ? '+' : '') + money(diff) + ')') + ' · ' + t('plEntryWins');
-      }
-      html += '</div>';
+      html += '<div class="planStored">' + t('plEntryIsTruth') + ' <b>' + money(r.income) + '</b>' +
+        '<div id="plDiff">' + diffLine(amt, ccy, draftRate, r.income) + '</div></div>';
       html += '<button class="btn ghost sm" id="plAddSalary" style="margin-top:8px">' + t('plAddIncome') + '</button>';
     } else if (r.incomeSrc === 'set') {
       html += '<div class="planStored">' + t('plNoIncomeEntry') + ' ' + money(r.income) + '</div>';
@@ -277,6 +272,14 @@
     }
     html += '</div>';
     return html;
+  }
+
+  /* a quiet line beside the figure he recorded: what the conversion comes to. His entry is the one used. */
+  function diffLine(amt, ccy, rate, recorded) {
+    if (!(amt > 0) || ccy !== 'USD' || !(rate > 0)) return '';
+    const conv = Math.round(amt * rate * 100) / 100;
+    const diff = Math.round((conv - recorded) * 100) / 100;
+    return t('plConvertDiff') + ' ' + money(conv) + (diff === 0 ? '' : ' (' + (diff > 0 ? '+' : '') + money(diff) + ')') + ' · ' + t('plEntryWins');
   }
 
   function fmtNum(n) {
@@ -449,7 +452,10 @@
       if (!box) return;
       fx.amt = parseFloat(String(incAmt.value || '0').replace(/[^\d.-]/g, '')) || 0;
       fx.ccy = incCcy.value || 'USD';
-      box.innerHTML = convertLine(fx.amt, fx.ccy, parseFloat(String(incRate.value || '0').replace(/[^\d.-]/g, '')) || 0);
+      const rt = parseFloat(String(incRate.value || '0').replace(/[^\d.-]/g, '')) || 0;
+      box.innerHTML = convertLine(fx.amt, fx.ccy, rt);
+      const dl = $('#plDiff');
+      if (dl) dl.innerHTML = diffLine(fx.amt, fx.ccy, rt, Number((window.UI.state.plan || {}).income || 0) || 0);
     };
     if (incRate && incAmt) { incRate.addEventListener('input', refreshConvert); incAmt.addEventListener('input', refreshConvert); incCcy.addEventListener('change', refreshConvert); }
     if (incRate && !incRate.value && !fx.rate && !fx.busy && !fx.err) {
