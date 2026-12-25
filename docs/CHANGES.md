@@ -345,3 +345,8 @@ The chosen refund target was held in a variable inside openSheet, but save() is 
 from save() threw a ReferenceError after the button had been set to "Saving...". The entry never saved and the button
 never came back. The choice now lives at module scope, and the save path runs inside try/finally so no error can leave
 the button pending again. Undo: revert this commit.
+
+## v100 - the save button always comes back (25 Dec 2026)
+v99 fixed the out-of-scope refund variable but its own patch shipped without the button reset. The save path now runs
+inside try/finally and puts the button back to "Save" whatever happens, so no error can leave it on "Saving...".
+Undo: revert this commit.

@@ -854,7 +854,11 @@
 
   async function save(dir, account, toAccount) {
     try { return await saveInner(dir, account, toAccount); }
-    finally { save._busy = false; }               // a throw must never leave the button stuck on "Saving..."
+    finally {
+      save._busy = false;
+      const b = $('#saveBtn');                    // a throw must never leave the button stuck on "Saving..."
+      if (b) { b.disabled = false; b.textContent = t('save'); }
+    }
   }
   async function saveInner(dir, account, toAccount) {
     if (save._busy) return;                       // no double submit
