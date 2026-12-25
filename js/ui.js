@@ -174,8 +174,20 @@
       const expected = sp.daily * elapsed;         // only elapsed days count towards the pace
       const diff = spent - expected;
       status = pill(diff > 0 ? t('behindPlan') : t('aheadPlan'), diff > 0 ? (spent > total ? 'over' : 'close') : 'within');
-      const pacePerDay = spent / elapsed;
-      if (pacePerDay > 0 && total / pacePerDay <= sp.days) {
+      /* the pace is day-to-day spending only: a payment linked to a fixed commitment is a monthly cost
+         and must not be spread across the days and projected forward. And no rate at all from a period
+         too young, or from one payment that dominates it. */
+      const vs = window.Planner ? window.Planner.varSpentFor(sp.start, sp.end, today) : null;
+      const varSpent = vs ? vs.varSpent : spent;
+      const pacePerDay = varSpent / elapsed;
+      const tooYoung = elapsed < 7;
+      const tooLumpy = vs && vs.lumpShare >= 0.3;
+      if (tooYoung || tooLumpy) {
+        paceCls = 'ok';
+        pace = t('plGuardSpent') + ' ' + money(spent) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') +
+          (vs && vs.biggest ? ' · ' + t('plGuardBiggest') + ' ' + money(vs.biggest.amount) + ' · ' + (vs.biggest.note || '') + ' · ' + vs.biggest.date : '') +
+          ' · ' + (tooYoung ? t('plGuardEarly') : t('plGuardLumpy') + ' ' + Math.round(vs.lumpShare * 100) + '%') + '.';
+      } else if (pacePerDay > 0 && total / pacePerDay <= sp.days) {
         const runDay = Math.ceil(total / pacePerDay);      // day number it runs out
         const runDate = dadd(sp.start, runDay - 1);
         const early = sp.days - runDay;
@@ -184,7 +196,8 @@
           (early > 0 ? ', <b>' + early + ' ' + t('daysEarly') + '</b>' : '') + '.';
       } else if (daysLeft > 0) {
         paceCls = 'ok';
-        pace = t('canSpend') + ' <b>' + money(Math.max(0, left) / daysLeft) + '</b> ' + t('perDayRest') + ' <b>' + daysLeft + ' ' + t('daysRest') + '</b>.';
+        pace = t('canSpend') + ' <b>' + money(Math.max(0, left) / daysLeft) + '</b> ' + t('perDayRest') + ' <b>' + daysLeft + ' ' + t('daysRest') + '</b>.' +
+          (vs && vs.matchedCount ? ' ' + t('plRateExcl') + '.' : '');
       }
     }
 

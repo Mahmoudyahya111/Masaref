@@ -789,5 +789,25 @@
     });
   }
 
-  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, open, render, suggestion };
+  /* what the daily budget card needs: variable spending only, and whether a rate can be trusted */
+  function varSpentFor(start, end, upto) {
+    const st = window.UI.state;
+    const plan = st.plan || { monthly: 0, income: 0, cats: {}, fixed: [] };
+    const fixed = Array.isArray(plan.fixed) ? plan.fixed : [];
+    const inP = (e, a, b) => (e.date || '') >= a && (e.date || '') <= b;
+    const outsAll = st.expenses.filter(e => isOut(e) && inP(e, start, end));
+    const matched = new Set();
+    for (const f of fixed) {
+      if (!(f && (f.monthly || f.mk === start.slice(0, 7)))) continue;
+      const stt = paidState(f, { outsAll, start, fixed });
+      (stt.linked || (stt.entry ? [stt.entry] : [])).forEach(e => matched.add(e.id));
+    }
+    const outs = outsAll.filter(e => (e.date || '') <= upto);
+    const variable = outs.filter(e => !matched.has(e.id));
+    const varSpent = variable.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const biggest = variable.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0] || null;
+    return { varSpent, matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0) };
+  }
+
+  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, open, render, suggestion };
 })();
