@@ -784,12 +784,11 @@
   let routedOnce = false;
   async function refresh() {
     await load();
-    if (!routedOnce) { routedOnce = true; state.tab = routeFromAddress(); }
     render();
-    routeInAddress(state.tab);
   }
 
   function render() {
+    if (!routedOnce) { routedOnce = true; state.tab = routeFromAddress(); }   // a reload lands where he was
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
     const monthTabs = state.tab === 'home' || state.tab === 'insights';
     const pm = $('#prevM'), nm = $('#nextM');

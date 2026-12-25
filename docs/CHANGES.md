@@ -163,3 +163,8 @@ The build marker was bumped in version.json and some files but not in index.html
 js/*.js?b=v61 while the site said v64. Every build from v62 to v65 was therefore invisible to any browser that had
 the app cached - including his. `scripts/bump.sh vNN` now sets the marker in index.html (inline marker and every
 asset URL), sw.js and version.json from one number and prints what it set. Undo: revert this commit.
+
+## v67 - the address is read at boot (25 Dec 2026)
+v66 wrote the page into the address but the boot path renders directly, so the address was never read back on load.
+The read now happens on the first render, so `#plan`, `#insights`, `#import`, `#settings` survive a reload.
+Undo: revert this commit; every reload returns to Home.
