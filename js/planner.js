@@ -230,7 +230,7 @@
       '<label class="f">' + t('plIncomeSetLabel') + '</label>' +
       '<input id="plIncome" class="inp" inputmode="decimal" value="' + ((window.UI.state.plan.income) || '') + '" placeholder="0">' +
       '<button class="btn sm" id="plSaveSet" style="margin-top:10px">' + t('save') + '</button>' +
-      (r.budget > 0 ? '<div class="accNote">' + t('plBudgetPerDay') + ' ' + money(r.budget / r.dim) + ' ' + t('plADay') + '</div>' : '') +
+      (r.budget > 0 ? '<div class="accNote">' + t('plBudgetPerDay') + ' ' + money(r.budget / r.days) + ' ' + t('plADay') + '</div>' : '') +
       '</div>';
   }
 
