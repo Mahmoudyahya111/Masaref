@@ -292,9 +292,9 @@
     const wAllow = Math.min(wPlan, Math.max(0, left));
     const wCapped = wPlan - wAllow > 0.5;
     const wEndDay = today < wTo ? today : wTo;
-    /* the same basis as the "Spent in the period" row above, so the two rows can never disagree */
-    const sumAll = (from, to) => outs.filter(e => e.date >= from && e.date <= to).reduce((a, e) => a + (Number(e.amount) || 0), 0);
-    const wSpent = weekInWindow ? sumAll(wFrom, wEndDay) : 0;
+    /* exactly the basis the "Spent in the period" row above uses (sumIn: commitment payments and categories
+       outside the rhythm are already counted elsewhere), so the two rows can never disagree */
+    const wSpent = weekInWindow ? sumIn(wFrom, wEndDay) : 0;
     /* a period of a week or less has no week inside it: the row would only repeat the spent row above */
     const weekIsWhole = weekInWindow && wDays >= sp.days;
     const weekLabel = t('thisWeek') + ' (' + bfmt(wFrom) + ' → ' + bfmt(wTo) + ')';
