@@ -148,6 +148,10 @@
       const st = paidState(f, { outsAll: pool, start, fixed: fixedList });
       (st.linked || (st.entry ? [st.entry] : [])).forEach(e => matchedIds.add(e.id));
     }
+    /* one-time payments: out of the daily rate (so the day he bought it is not punished) but counted in full
+       in the period's spending and so in the saving - the money has already left his pocket */
+    const onceOuts = outs.filter(e => e.once);
+    const onceSpent = onceOuts.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const varOuts = outs.filter(e => !matchedIds.has(e.id) && inRhythm(e));
     const rhythmSpent = outs.filter(e => !inRhythm(e)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const varSpent = sum(varOuts);
@@ -208,7 +212,7 @@
       start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, nearIncome, budget,
       rate, projected, savings, savingsNoLump, projectedNoLump, rateNoLump, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
       refundsUnmatched, refundsUnmatchedSum: sum(refundsUnmatched), fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, pool, varSpent, rhythmSpent, matchedIds, rate, matchedCount: matchedIds.size,
-      biggest, lumpShare, tooYoung, tooLumpy, canProject,
+      biggest, lumpShare, tooYoung, tooLumpy, canProject, onceSpent, onceCount: onceOuts.length,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
       savingNet: (income > 0 && canProject ? income - projected - unpaidFixed : null), paidFixed, unpaidFixed, recordedNotAdded, incomeFrom
@@ -298,6 +302,7 @@
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
         (r.unpaidFixed > 0 && r.savings !== null ? ' · ' + t('plBeforeUnpaid') + ' ' + money(r.savings) : '') +
         (r.unpaidFixed > 0 ? ' · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) : '') +
+        (r.onceSpent > 0 ? ' · ' + t('plOnceOff').replace('{x}', money(r.onceSpent)).replace('{n}', r.onceCount) : '') +
         (r.isPast ? ' · ' + t('plPastShort') : '') + '</div>' +
         (youngCaveat(r) ? '<div class="accNote">' + youngCaveat(r) + '</div>' : '') +
         '<div class="accNote">' + caveatText(r) + '</div>' +
@@ -782,6 +787,7 @@
         ' = <b>' + money(r.rate * r.daysLeft) + '</b></div>';
     }
     html += '<div class="planStep">' + t('plProjected') + ' <b>' + money(r.projected) + '</b></div>';
+    if (r.onceSpent > 0) html += '<div class="accNote">' + t('plOnceOff').replace('{x}', money(r.onceSpent)).replace('{n}', r.onceCount) + '</div>';
 
     if (r.savings === null && r.isNow) {
       html += '<div class="planThin">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
