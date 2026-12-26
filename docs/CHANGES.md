@@ -1,6 +1,6 @@
 # Changes
 
-## v117 - v120 - one denominator, a rate that adds up, and two daily numbers that say what they answer (26 Dec 2026)
+## v117 - v121 - one denominator, a rate that adds up, and a Today row that means today (26 Dec 2026)
 
 Follow-on from v114-v116, from his own card and two decisions.
 
@@ -27,6 +27,12 @@ has, and the rate divides the payment over the period because that is what a day
 left, daily budget 287.30, today 309.36, week 309.36 of 2,011.10, rate 888.36 (579 + 309.36), projected
 35,934.40, saving 19,876.60, and the pill note "The one-time payment share so far is EGP 2,474.88: without it
 you would be ahead of the plan."
+
+**v121 - "Today" is what he spent today.** The row was carrying the one-time payment's daily share, so it read
+309.36 on a day he recorded no spending at all. It now counts only his own entries dated today, and the share
+has its own line under it: "Today's share of one-time payments: EGP 25.64 - counted in the period, not in the
+row above." Pressed in all four states: nothing spent (no share line), spending only, share only ("Nothing
+spent today." plus the share line), and both.
 
 **Read-only:** nothing of his is read differently, written, re-dated or deleted.
 
