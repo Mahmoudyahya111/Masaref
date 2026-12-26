@@ -4,6 +4,12 @@
   const L = () => window.I18N.getLang();
   const $ = s => document.querySelector(s);
   const state = { mk: null, tab: 'home', expenses: [], cats: [], accounts: [], currency: 'EGP' };
+  /* which disclosures on the daily card he has opened; a re-render keeps them as he left them */
+  const foldState = {};
+  document.addEventListener('toggle', ev => {
+    const d = ev.target;
+    if (d && d.dataset && d.dataset.fold) foldState[d.dataset.fold] = d.open;
+  }, true);
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -369,50 +375,65 @@
     if (!Array.isArray(state.expenses) || state.expensesReady !== true) {
       return '<div class="card budCard"><h3>' + t('budgetTitle') + '</h3><div class="budWhat">' + t('budLoading') + '</div></div>';
     }
-    return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + ((identitiesOk && okC && okD) ? money(dayAllow) : '—') + '</h3>' +
-      '<div class="budWhat">' + t('plBudWhat') + '</div>' +
-      (dailySpread > 0 ? '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' +
-        t('plSpreadNote').replace('{x}', money(onceSpent)).replace('{d}', sp.days).replace('{y}', money(dailySpread)) + '</div>' : '') +
-      (onceSpent > 0 && overPlan > 0 && (spent - onceElapsed) <= sp.daily * Math.max(1, elapsed)
-        ? '<div class="accNote">' + t('plOnceTipped').replace('{x}', money(onceElapsed)) + '</div>' : '') +
-      '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' + t('derivedHint') + '</div>' +
-      '<div class="progress" style="text-align:start;margin-bottom:4px;font-size:12.5px">' +
-        t('countingFrom') + ' ' + bfmt(sp.start) + ' → ' + bfmt(sp.end) + ' · ' + sp.days + ' ' + t('daysWord') + '</div>' +
-      row(t('periodTotal'), money(total) + ' ' + status) +
-      row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
-        (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
-      '<div class="accNote">' + t('plSpentCount').replace('{n}', inPeriod.length) + '</div>' +
-      (onceSpent > 0 ? '<details class="budOnce"><summary>' + t(onceAll.length === 1 ? 'plOnceLineOne' : 'plOnceLine').replace('{n}', onceAll.length).replace('{x}', money(onceSpent)) + '</summary>' +
+    /* the card breathes: what he acts on stays visible, everything that explains a figure folds away closed */
+    const fold = (id, label, inner) => inner
+      ? '<details class="budFold" data-fold="' + id + '"' + (foldState[id] ? ' open' : '') + '><summary>' + label + '</summary><div class="budFoldBody">' + inner + '</div></details>'
+      : '';
+    const onceBlock = (onceSpent > 0
+      ? '<details class="budOnce" data-fold="once"><summary>' + t(onceAll.length === 1 ? 'plOnceLineOne' : 'plOnceLine').replace('{n}', onceAll.length).replace('{x}', money(onceSpent)) + '</summary>' +
         '<div class="budOnceBody"><div class="accNote">' + t('plOnceToCome').replace('{y}', money(onceSpent)).replace('{d}', sp.days).replace('{s}', money(dailySpread)).replace('{z}', money(onceElapsed)) + '</div>' +
         onceAll.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map(e => '<div class="budOnceRow"><b>' + money(e.amount) + '</b><span>' + esc(e.date || '') + '</span><span>' + esc(window.UI.catName(window.DB.catById(state.cats || [], e.cat))) + '</span></div>').join('') +
-        '</div></details>' : '') +
-      /* never absent: when there is nothing separate to show, the card says which of the two reasons it is */
-      (onceSpent === 0 ? '<div class="accNote">' + (matchedOnceSpent > 0
+        '</div></details>'
+      : '<div class="accNote">' + (matchedOnceSpent > 0
         ? t('plOnceAllMatched').replace('{x}', money(matchedOnceSpent)).replace('{n}', matchedOnce.length)
-        : t('plOnceNone')) + '</div>' : '') +
-      ((!identitiesOk || !okC || !okD) ? '<div class="accNote up">' + t('budBadSum') + '</div>' : '') +
+        : t('plOnceNone')) + '</div>');
+    const whatIsIn = '<div class="accNote">' + t('plSpentCount').replace('{n}', inPeriod.length) + '</div>' +
       (matchedSpent > 0 ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(matchedSpent)) + '</div>' : '') +
+      onceBlock +
       (rhythmOnlySpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(rhythmOnlySpent)) + ' · ' + t('plRhythmCount').replace('{n}', rhythmOuts.length) + '</div>' : '') +
-      (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
-      row(t('todayBudget'), !todayCounted
-        ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'
-        : (tSpentToday === 0
-            ? '<span class="budEmpty">' + t('nothingToday') + '</span>'
-            : (overPlan > 0
-                ? nw(money(tSpentToday))
-                : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(availableToday) + '</span> · ' +
-                  nw(tSpentToday > availableToday ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftWord'))))) +
-        todayBar() +
       (todayCounted && dailySpread > 0 ? '<div class="accNote">' + t('plTodayOnceShare').replace('{x}', money(dailySpread)) + '</div>' : '') +
-      (weekIsWhole ? '' : row(weekLabel, !weekInWindow
+      ((!identitiesOk || !okC || !okD) ? '<div class="accNote up">' + t('budBadSum') + '</div>' : '');
+    const weekBlock = (weekIsWhole ? '' :
+      row(weekLabel, !weekInWindow
         ? '<span class="budEmpty">' + t('nothingCounted') + '</span>'
         : nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
-          nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow)))) +
+          nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow))) +
       (weekIsWhole || !weekInWindow ? '' : (wCapped
         ? '<div class="accNote">' + t('plWeekCap').replace('{x}', money(wAllow)) + '</div>'
-        : (carry > 0.5 && !overPlan ? '<div class="accNote">' + t('plWeekCarryOnly') + '</div>' : ''))) +
-      (window.Planner ? window.Planner.dailySavingHtml() : '') +
-      '</div>';
+        : (carry > 0.5 && !overPlan ? '<div class="accNote">' + t('plWeekCarryOnly') + '</div>' : ''))));
+
+    /* built line by line so the card reads in the same order it is written */
+    const todayText = !todayCounted
+      ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'
+      : (tSpentToday === 0
+        ? '<span class="budEmpty">' + t('nothingToday') + '</span>'
+        : (overPlan > 0
+          ? nw(money(tSpentToday))
+          : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(availableToday) + '</span> · ' +
+            nw(tSpentToday > availableToday ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftWord'))));
+
+    let out = '<div class="card budCard">';
+    out += '<h3>' + t('budgetTitle') + ' · ' + ((identitiesOk && okC && okD) ? money(dayAllow) : '—') + '</h3>';
+    out += '<div class="budWhat">' + t('plBudWhat') + '</div>';
+    out += row(t('periodTotal'), money(total) + ' ' + status);
+    out += row(t('spentSoFar'), nw(money(spent)) + ' · ' +
+      nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
+      (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : ''));
+    out += (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '');
+    out += row(t('todayBudget'), todayText);
+    out += todayBar();
+    out += fold('how', t('budFoldHow'), (dailySpread > 0
+        ? '<div class="progress" style="text-align:start;margin:0 0 4px;font-size:12px">' +
+          t('plSpreadNote').replace('{x}', money(onceSpent)).replace('{d}', sp.days).replace('{y}', money(dailySpread)) + '</div>'
+        : '') +
+      '<div class="progress" style="text-align:start;margin:0 0 4px;font-size:12px">' + t('derivedHint') + '</div>' +
+      '<div class="progress" style="text-align:start;font-size:12.5px">' +
+        t('countingFrom') + ' ' + bfmt(sp.start) + ' → ' + bfmt(sp.end) + ' · ' + sp.days + ' ' + t('daysWord') + '</div>');
+    out += fold('what', t('budFoldWhat') + ' · ' + inPeriod.length, whatIsIn);
+    out += fold('week', t('budFoldWeek'), weekBlock);
+    out += fold('save', t('budFoldSave'), (window.Planner ? window.Planner.dailySavingHtml() : ''));
+    out += '</div>';
+    return out;
   }
 
   /* ---------- home ---------- */
