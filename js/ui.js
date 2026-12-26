@@ -261,8 +261,10 @@
           (rateBiggest ? t('plCaveatLump').replace('{x}', money(rateBiggest.amount)).replace('{p}', Math.round(rateLump * 100)) : '') +
           (tooYoung ? ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) : '') +
           (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');
-      } else if (pacePerDay > 0 && total / pacePerDay <= sp.days) {
-        const runDay = Math.ceil(total / pacePerDay);      // day number it runs out
+      } else if (rateFromSpending > 0 && total / rateFromSpending <= sp.days) {
+        /* the run-out projection uses the spending rate WITHOUT the one-time share: that money is already
+           spent, so charging it again into the days ahead would invent a run-out that cannot happen */
+        const runDay = Math.ceil(total / rateFromSpending);      // day number it runs out
         const runDate = dadd(sp.start, runDay - 1);
         const early = sp.days - runDay;
         paceCls = 'bad';

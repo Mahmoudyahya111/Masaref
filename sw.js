@@ -1,5 +1,5 @@
 /* Masareef — offline shell */
-const BUILD = 'v129';
+const BUILD = 'v130';
 const CACHE = 'masareef-' + BUILD;
 const FILES = [
   './', 'index.html', 'css/app.css',
