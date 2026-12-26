@@ -1,5 +1,38 @@
 # Changes
 
+## v125 - v127 - one one-time total, and the line opens into the entries it counts (26 Dec 2026)
+
+His card named three different one-time totals on one screen: 20,027.25 (the spread line), 32,374.40 (the
+rate line's 809.36 a day x 40) and 12,747.10 (the rhythm line).
+
+**The cause, found by pressing it:** an entry can be marked one-time AND be the payment of a monthly
+commitment. The card counted it once as that commitment and left it out of the one-time set; `varSpentFor()`
+in `js/planner.js` counted every one-time entry without that test. So the planner's share was larger than the
+card's by exactly the matched payment, and the rhythm line printed the leftover of a third subtraction. Pressed
+on the test profile with two one-time payments, one in Food & drink and one in Electric (a commitment
+category): the card showed one-time 20,027.25 and "Commitments already paid from your entries are counted once,
+not here: EGP 12,747.15", while the rate line read the larger share - the same split he photographed.
+
+**v125:** one definition, `e.once && !matched`, used by `compute()`, `varSpentFor()` and the card. Every line
+on the card now reads values computed once in `budgetBlock()`: the one-time set and its sum, the rhythm-only
+sum and its categories, the rate base, and the matched sum. The card no longer reads a share from the planner.
+
+**v126:** the one-time line is a `<details>` that opens into the entries it counts - amount, date, category -
+and the line itself carries the count: "One-time payments · 2 entries · EGP 21,274.35 - tap to see them". The
+list is the source of the total: whatever it sums to is the figure every other line uses. Counts added where a
+figure depends on them: "That is 10 entries in the period" under the spent row, and the number of entries
+beside the rhythm note.
+
+**v127:** "one entry" reads as one entry.
+
+**Pressed at 390** (19 Dec - 27 Jan, 40 days, 8 elapsed, 32 left, total 26,200, a 20,027.25 one-time payment in
+Food & drink and a 1,247.10 one in Vape, plus a 12,347.15 one in Electric which is a commitment): daily budget
+541.04, spent 8,886.87, left 17,313.13 (they subtract), share 531.86 = 21,274.35 / 40, the list showing both
+rows with their dates and categories, and the Electric payment named on the commitment line instead.
+
+**Undo:** restore `const onceOuts = outs.filter(e => e.once);` in `js/planner.js` and the two
+`vs.onceShare`/`vs.rhythmSpent` reads in `js/ui.js`; the `<details>` block can be dropped on its own.
+
 ## v124 - no holdback: the unelapsed share accrues day by day, it is explained and never deducted (26 Dec 2026)
 
 v122 took the part of a one-time payment that had not been reached yet off what was left BEFORE dividing, and
