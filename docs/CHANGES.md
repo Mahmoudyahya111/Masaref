@@ -1,5 +1,36 @@
 # Changes
 
+## v134 - five palettes, two axes, and every colour routed through a variable (26 Dec 2026)
+
+He confirmed: "Want to have multiple themes if possible". So the theme is now two independent choices.
+
+**Mode** - Dark / Light / Follow the phone (default Follow, which is the old behaviour).
+**Palette** - Teal (today's colours, byte for byte, the default), Blue, Violet, Sand, Graphite.
+
+The header button opens a picker: the mode row first, then one row per palette with three chips of that palette's
+own colours and a tick on the current one. Settings carries the same mode chips plus a Palette row that opens the
+picker and a line saying what is on now. Both are remembered per device in `localStorage` (`m_theme`, `m_palette`)
+and stamped on `<html>` by the inline script in `<head>` before the first paint, so nothing flashes. Never synced.
+
+**Meaning never moves with the palette.** New variables carry it: `--in` (money in, green), `--out` (money out,
+red), `--out-text` (its readable text weight), `--warn` / `--warn-text` (the warning colour, over-plan and
+"typed"). Teal keeps today's exact values for all of them, so the default is unchanged; every other palette leaves
+them alone and only moves `--bg`, `--card`, `--ink`, `--muted`, `--line`, `--accent`, `--accent-soft`,
+`--accent-text`, `--accent-ink`, `--accent-light` and the shadow.
+
+**The sweep.** Every hard-coded colour in `css/app.css` outside the variable blocks is now a variable: the FAB
+shadow, the pace box and its over-plan state, the three budget pills, the two plan tags, the "expected" and
+"ambiguous" plan rows, `.up` / `.down`, the toast's button, and the transfer icon tile (`--tile-bg`, also in
+`js/ui.js`). The translucent tints are `color-mix()` of the accent / out / warn variables, with the old literal as
+the declaration before them, so a browser without `color-mix` still paints today's colour. The print stylesheet and
+the modal backdrops keep their fixed black/white on purpose - they are not part of a theme.
+
+Where: `css/app.css` (palette blocks, component rules), `js/ui.js` (`PALETTES`, `paletteChoice`, `setPalette`,
+`themeSheetBody`, `openThemeSheet`), `js/main.js` (the button opens the picker), `js/pages.js` (Settings row),
+`js/i18n.js` (themeMode, palette, paletteTeal/Blue/Violet/Sand/Graphite in en + ar), `index.html` (head script).
+Undo: revert this commit - the two stored keys are then ignored and the app is back to teal, following the phone.
+Adding a palette later is one CSS block pair, one i18n line and one row in `PALETTES`.
+
 ## v133 - Dark, Light, or Follow the phone (26 Dec 2026)
 
 He asked at 10:40pm where dark and light are set, then: "A button changing themes". The app had no theme control

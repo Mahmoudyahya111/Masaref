@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
-<script>window.APP_BUILD="v133";</script>
+<script>window.APP_BUILD="v134";</script>
 <script>/* the theme is a device preference: set before the first paint so the screen never flashes the other one */
-(function(){try{var v=localStorage.getItem("m_theme");if(v==="dark"||v==="light")document.documentElement.setAttribute("data-theme",v);}catch(e){}})();</script>
+(function(){try{var v=localStorage.getItem("m_theme");if(v==="dark"||v==="light")document.documentElement.setAttribute("data-theme",v);
+var q=localStorage.getItem("m_palette");document.documentElement.setAttribute("data-palette",(q==="blue"||q==="violet"||q==="sand"||q==="graphite")?q:"teal");}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#0f766e">
@@ -14,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?b=v133">
+<link rel="stylesheet" href="css/app.css?b=v134">
 <title>Masareef — مصاريف</title>
 </head>
 <body>
@@ -58,18 +59,18 @@
 <div id="viewer" class="viewer hidden"></div>
 <div id="printRoot"></div>
 
-<script src="js/i18n.js?b=v133"></script>
-<script src="js/db.js?b=v133"></script>
-<script src="js/firebase-config.js?b=v133"></script>
-<script src="js/sync.js?b=v133"></script>
-<script src="js/parse.js?b=v133"></script>
-<script src="js/insights.js?b=v133"></script>
-<script src="js/importer.js?b=v133"></script>
-<script src="js/statement.js?b=v133"></script>
-<script src="js/planner.js?b=v133"></script>
-<script src="js/report.js?b=v133"></script>
-<script src="js/ui.js?b=v133"></script>
-<script src="js/pages.js?b=v133"></script>
-<script src="js/main.js?b=v133"></script>
+<script src="js/i18n.js?b=v134"></script>
+<script src="js/db.js?b=v134"></script>
+<script src="js/firebase-config.js?b=v134"></script>
+<script src="js/sync.js?b=v134"></script>
+<script src="js/parse.js?b=v134"></script>
+<script src="js/insights.js?b=v134"></script>
+<script src="js/importer.js?b=v134"></script>
+<script src="js/statement.js?b=v134"></script>
+<script src="js/planner.js?b=v134"></script>
+<script src="js/report.js?b=v134"></script>
+<script src="js/ui.js?b=v134"></script>
+<script src="js/pages.js?b=v134"></script>
+<script src="js/main.js?b=v134"></script>
 </body>
 </html>

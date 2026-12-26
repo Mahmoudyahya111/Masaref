@@ -277,11 +277,15 @@
       '<div class="progress" style="text-align:start;margin-top:8px;font-size:11.5px">Build ' + (window.APP_BUILD || '—') + '</div></div>';
 
     const thc = window.UI.themeChoice ? window.UI.themeChoice() : 'auto';
+    const thp = window.UI.paletteChoice ? window.UI.paletteChoice() : 'teal';
     html += '<div class="card"><h3>' + t('theme') + '</h3><div class="chips">' +
       [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']].map(p =>
         '<button class="chip' + (thc === p[0] ? ' on' : '') + '" data-theme-choice="' + p[0] + '">' + t(p[1]) + '</button>').join('') +
-      '</div><div class="progress" style="text-align:start;margin-top:6px" id="themeNowLine">' +
-      t('themeNow').replace('{x}', t(thc === 'dark' ? 'themeDark' : thc === 'light' ? 'themeLight' : 'themeAuto')) + '</div></div>';
+      '</div>' +
+      '<div class="stat"><span>' + t('palette') + '</span><span class="rowBtns">' +
+      '<button class="linkbtn" data-open-theme>' + window.UI.paletteLabel(thp) + ' ›</button></span></div>' +
+      '<div class="progress" style="text-align:start;margin-top:6px" id="themeNowLine">' +
+      t('themeNow').replace('{x}', window.UI.paletteLabel(thp) + ' · ' + t(thc === 'dark' ? 'themeDark' : thc === 'light' ? 'themeLight' : 'themeAuto')) + '</div></div>';
 
     html += '<div class="card"><h3>' + t('accounts') + '</h3>';
     for (const a of st.accounts) {

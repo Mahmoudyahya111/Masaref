@@ -32,14 +32,10 @@
       window.UI.render();
     });
 
-    // the theme button cycles Follow the phone -> Dark -> Light, and the phone's own flip is followed live in Follow
+    // the theme button opens the picker; the phone's own flip is still followed live while in Follow the phone
     window.UI.applyTheme();
     const tb = $('#themeBtn');
-    if (tb) tb.addEventListener('click', () => {
-      const order = ['auto', 'dark', 'light'];
-      const cur = window.UI.themeChoice();
-      window.UI.setTheme(order[(order.indexOf(cur) + 1) % order.length]);
-    });
+    if (tb) tb.addEventListener('click', () => window.UI.openThemeSheet());
     try {
       window.matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => {
         if (window.UI.themeChoice() === 'auto') window.UI.applyTheme();

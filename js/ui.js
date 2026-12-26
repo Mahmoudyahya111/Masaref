@@ -15,6 +15,26 @@
      A device preference, not his data: it lives in localStorage and is never synced. "Follow the phone" keeps no
      attribute on <html>, so the stylesheet's prefers-color-scheme rules follow the phone live, with no reload. */
   const THEME_KEY = 'm_theme';
+  const PALETTE_KEY = 'm_palette';
+  /* the five palettes. Teal is today's colours and the default. The swatch colours are only for the picker: the
+     screen itself always reads its colours from css/app.css, so a palette cannot drift from its swatch. */
+  const PALETTES = [
+    { id: 'teal', light: ['#0f766e', '#e6f4f1', '#f6f7f9'], dark: ['#2dd4bf', '#10312e', '#161b22'] },
+    { id: 'blue', light: ['#1d4ed8', '#e7edfd', '#f5f7fb'], dark: ['#60a5fa', '#12233c', '#131c2b'] },
+    { id: 'violet', light: ['#6d28d9', '#f0e9fd', '#f8f6fc'], dark: ['#a78bfa', '#241a3a', '#191325'] },
+    { id: 'sand', light: ['#8a5520', '#f6ecdc', '#faf7f1'], dark: ['#d9a86c', '#2a2015', '#1e1a14'] },
+    { id: 'graphite', light: ['#3f4650', '#eceef1', '#f4f5f6'], dark: ['#c9d1d9', '#23282d', '#181b1e'] }
+  ];
+  function paletteChoice() {
+    try { const v = localStorage.getItem(PALETTE_KEY); return PALETTES.some(p => p.id === v) ? v : 'teal'; }
+    catch (e) { return 'teal'; }
+  }
+  function paletteLabel(id) { return t('palette' + id.charAt(0).toUpperCase() + id.slice(1)); }
+  function setPalette(id) {
+    const v = PALETTES.some(p => p.id === id) ? id : 'teal';
+    try { localStorage.setItem(PALETTE_KEY, v); } catch (e) {}
+    applyTheme();
+  }
   function themeChoice() {
     try { const v = localStorage.getItem(THEME_KEY); return (v === 'dark' || v === 'light') ? v : 'auto'; }
     catch (e) { return 'auto'; }
@@ -29,10 +49,11 @@
   function applyTheme() {
     const c = themeChoice(), root = document.documentElement;
     if (c === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', c);
+    root.setAttribute('data-palette', paletteChoice());
     const btn = document.getElementById('themeBtn');
     if (btn) {
       btn.dataset.choice = c;
-      const lbl = t('theme') + ': ' + themeLabel(c);
+      const lbl = t('theme') + ': ' + paletteLabel(paletteChoice()) + ' · ' + themeLabel(c);
       btn.setAttribute('aria-label', lbl);
       btn.setAttribute('title', lbl);
     }
@@ -45,12 +66,61 @@
   /* the Settings row: pick any of the three directly, and the sentence under it says which one is on */
   document.addEventListener('click', ev => {
     const b = ev.target && ev.target.closest ? ev.target.closest('[data-theme-choice]') : null;
-    if (!b) return;
-    setTheme(b.dataset.themeChoice);
-    document.querySelectorAll('[data-theme-choice]').forEach(x => x.classList.toggle('on', x.dataset.themeChoice === themeChoice()));
-    const line = document.getElementById('themeNowLine');
-    if (line) line.textContent = t('themeNow').replace('{x}', themeLabel(themeChoice()));
+    if (b) {
+      setTheme(b.dataset.themeChoice);
+      document.querySelectorAll('[data-theme-choice]').forEach(x => x.classList.toggle('on', x.dataset.themeChoice === themeChoice()));
+      themeNowLine();
+      return;
+    }
+    const o = ev.target && ev.target.closest ? ev.target.closest('[data-open-theme]') : null;
+    if (o) { openThemeSheet(); }
   });
+  function themeNowLine() {
+    const line = document.getElementById('themeNowLine');
+    if (line) line.textContent = t('themeNow').replace('{x}', paletteLabel(paletteChoice()) + ' · ' + themeLabel(themeChoice()));
+  }
+
+  /* ---------- the theme picker: mode on top, then the palettes, each shown as its own colours ---------- */
+  function themeSheetBody() {
+    const mode = themeChoice(), pal = paletteChoice(), eff = themeEffective();
+    const modes = [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']];
+    const sw = p => (eff === 'dark' ? p.dark : p.light).map(c => '<i style="background:' + c + '"></i>').join('');
+    return '<div class="grab"></div>' +
+      '<div class="sheetHead"><h3 class="sheetTitle">' + t('theme') +
+      '<button class="sheetX" data-theme-close aria-label="' + t('close') + '">✕</button></h3></div>' +
+      '<div class="thCap">' + t('themeMode') + '</div>' +
+      '<div class="chips thMode">' + modes.map(m => '<button class="chip' + (mode === m[0] ? ' on' : '') +
+        '" data-theme-choice="' + m[0] + '">' + t(m[1]) + '</button>').join('') + '</div>' +
+      '<div class="thCap">' + t('palette') + '</div>' +
+      '<div class="thList">' + PALETTES.map(p =>
+        '<button class="thItem' + (pal === p.id ? ' on' : '') + '" data-palette-pick="' + p.id + '">' +
+        '<span class="thSw">' + sw(p) + '</span>' +
+        '<span class="thName">' + paletteLabel(p.id) + '</span>' +
+        '<span class="thTick">✓</span></button>').join('') +
+      '</div>';
+  }
+  function paintThemeSheet(el) { el.innerHTML = '<div class="sheetInner">' + themeSheetBody() + '</div>'; }
+  function openThemeSheet() {
+    closeThemeSheet();
+    const el = document.createElement('div');
+    el.className = 'sheet';
+    el.id = 'themeSheet';
+    el.addEventListener('click', ev => {
+      const hit = ev.target && ev.target.closest ? ev.target : null;
+      if (!hit) return;
+      if (ev.target === el || hit.closest('[data-theme-close]')) { closeThemeSheet(); return; }
+      const pick = hit.closest('[data-palette-pick]');
+      if (pick) { setPalette(pick.dataset.palettePick); paintThemeSheet(el); return; }
+      const m = hit.closest('[data-theme-choice]');
+      if (m) { setTheme(m.dataset.themeChoice); paintThemeSheet(el); }
+    });
+    paintThemeSheet(el);
+    document.body.appendChild(el);
+  }
+  function closeThemeSheet() {
+    const el = document.getElementById('themeSheet');
+    if (el) el.remove();
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -581,7 +651,7 @@
         const c = catOf(e.cat);
         if (isMove(e)) {
           html += '<div class="row" data-edit="' + e.id + '">' +
-            '<div class="ic" style="background:#e8eef6">⇄</div>' +
+            '<div class="ic" style="background:var(--tile-bg)">⇄</div>' +
             '<div class="rowMain"><div class="rowTitle">' + esc(accountName(e.account)) + ' → ' + esc(accountName(e.toAccount)) + '</div>' +
             '<div class="rowSub">' + esc(e.note || t('transfer')) + '</div></div>' +
             '<div class="rowAmt">' + money(e.amount) + '</div></div>';
@@ -1138,5 +1208,5 @@
     else window.Pages.renderSettings();
   }
 
-  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, accountsTotal, accountsTotalCard, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, routeInAddress, navPush, navBack, stack, budgetBlock, themeChoice, themeEffective, themeLabel, applyTheme, setTheme };
+  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, accountsTotal, accountsTotalCard, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, routeInAddress, navPush, navBack, stack, budgetBlock, themeChoice, themeEffective, themeLabel, applyTheme, setTheme, paletteChoice, paletteLabel, setPalette, openThemeSheet, closeThemeSheet, PALETTES };
 })();
