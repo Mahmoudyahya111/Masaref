@@ -375,7 +375,7 @@
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
       '<div class="accNote">' + t('plSpentCount').replace('{n}', inPeriod.length) + '</div>' +
-      (onceSpent > 0 ? '<details class="budOnce"><summary>' + t('plOnceLine').replace('{n}', onceAll.length).replace('{x}', money(onceSpent)) + '</summary>' +
+      (onceSpent > 0 ? '<details class="budOnce"><summary>' + t(onceAll.length === 1 ? 'plOnceLineOne' : 'plOnceLine').replace('{n}', onceAll.length).replace('{x}', money(onceSpent)) + '</summary>' +
         '<div class="budOnceBody"><div class="accNote">' + t('plOnceToCome').replace('{y}', money(onceSpent)).replace('{d}', sp.days).replace('{s}', money(dailySpread)).replace('{z}', money(onceElapsed)) + '</div>' +
         onceAll.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map(e => '<div class="budOnceRow"><b>' + money(e.amount) + '</b><span>' + esc(e.date || '') + '</span><span>' + esc(window.UI.catName(window.DB.catById(state.cats || [], e.cat))) + '</span></div>').join('') +
         '</div></details>' : '') +
