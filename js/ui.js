@@ -211,9 +211,13 @@
       const varSpent = spent;
       /* his own rate carries the one-time payment's daily share, so the figure he reads is what a day costs him */
       const onceShare = (vs && vs.onceShare) ? vs.onceShare : 0;
-      /* his variable spending over the days elapsed, plus the one-time payment's daily share - never the
-         spending total, which already contains the whole payment and would count it a second time here */
-      const pacePerDay = ((vs && vs.varSpent != null) ? vs.varSpent : varSpent) / elapsed + onceShare;
+      /* the rate is built from the variable spending over the days elapsed plus the one-time share, and the
+         sentence below prints exactly those two parts, so his own arithmetic on it always adds up */
+      const rateBase = ((vs && vs.varSpent != null) ? vs.varSpent : varSpent);
+      const rateFromSpending = elapsed > 0 ? rateBase / elapsed : 0;
+      const pacePerDay = rateFromSpending + onceShare;
+      const rateParts = money(rateFromSpending) + ' ' + t('plPerDayIs') + ' (' + money(rateBase) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + ')' +
+        (onceShare > 0 ? ' + ' + money(onceShare) + ' ' + t('plPerDayIs') + ' ' + t('plOnceShort') + ' = ' + money(pacePerDay) + ' ' + t('plPerDayIs') : '');
       const tooYoung = elapsed < 7;
       const tooLumpy = vs && vs.lumpShare >= 0.3;
       if (tooYoung && !tooLumpy) {
@@ -221,14 +225,12 @@
            figure below is worked out from exactly this rate and must not contradict it */
         paceCls = 'ok';
         /* named as his own spending rate, so it can never be read as the daily budget printed above it */
-        pace = t('plPaceRateLead') + ' ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' (' + money(varSpent) + ' ' +
-          t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + (onceShare > 0 ? ', ' + t('plOnceShare').replace('{x}', money(onceShare)) : '') + ') · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) +
+        pace = t('plPaceRateLead') + ' ' + rateParts + ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) +
           (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');
       } else if (tooLumpy) {
         /* same sentence as the caveat under the saving figure: the rate is given, and the warning with it */
         paceCls = 'ok';
-        pace = t('plPaceRateLead') + ' ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' (' + money(varSpent) + ' ' +
-          t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + (onceShare > 0 ? ', ' + t('plOnceShare').replace('{x}', money(onceShare)) : '') + ') · ' +
+        pace = t('plPaceRateLead') + ' ' + rateParts + ' · ' +
           (vs && vs.biggest ? t('plCaveatLump').replace('{x}', money(vs.biggest.amount)).replace('{p}', Math.round(vs.lumpShare * 100)) : '') +
           (tooYoung ? ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) : '') +
           (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');

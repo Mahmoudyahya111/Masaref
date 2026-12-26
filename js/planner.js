@@ -304,8 +304,9 @@
     return row(t('plSaveNow'),
         '<b class="nw ' + (save >= 0 ? 'down' : 'up') + '">' + sign + money(Math.abs(save)) + '</b>' +
         ' <span class="budOf">' + t('plSavedPct') + ' ' + money(r.income) + '</span>') +
-      '<div class="accNote">' + t('plPaceRateLead') + ' ' + money(r.rate) + ' ' + t('plPerDayIs') + ' (' + money(r.varSpent) + ' ' +
-        t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord') + (r.onceSpent > 0 ? ', ' + t('plOnceShare').replace('{x}', money(r.onceShare)) : '') + ')' +
+      '<div class="accNote">' + t('plPaceRateLead') + ' ' + money(r.rateVar) + ' ' + t('plPerDayIs') + ' (' + money(r.varSpent) + ' ' +
+        t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord') + ')' +
+        (r.onceSpent > 0 ? ' + ' + money(r.onceShare) + ' ' + t('plPerDayIs') + ' ' + t('plOnceShort') + ' = ' + money(r.rate) + ' ' + t('plPerDayIs') : '') +
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
         (r.unpaidFixed > 0 && r.savings !== null ? ' · ' + t('plBeforeUnpaid') + ' ' + money(r.savings) : '') +
         (r.unpaidFixed > 0 ? ' · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) : '') +
@@ -787,8 +788,8 @@
       return html;
     }
     html += '<div class="planStep">' + t('plRatePre') + ' <b>' + money(r.varSpent) + '</b> ' + t('plInWord') + ' <b>' +
-      r.elapsed + ' ' + t('plDaysWord') + '</b> → <b>' + money(r.rate) + '</b> ' + t('plPerDayIs') +
-      (r.onceSpent > 0 ? ' · ' + t('plOnceShare').replace('{x}', money(r.onceShare)) : '') +
+      r.elapsed + ' ' + t('plDaysWord') + '</b> → <b>' + money(r.rateVar) + '</b> ' + t('plPerDayIs') +
+      (r.onceSpent > 0 ? ' + <b>' + money(r.onceShare) + '</b> ' + t('plPerDayIs') + ' ' + t('plOnceShort') + ' = <b>' + money(r.rate) + '</b> ' + t('plPerDayIs') : '') +
       (r.matchedCount ? ' · ' + t('plRateExcl') : '') + '</div>';
     if (r.isNow && r.daysLeft > 0) {
       html += '<div class="planStep">' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' × ' + money(r.rate) +
