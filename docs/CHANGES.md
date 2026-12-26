@@ -1,5 +1,36 @@
 # Changes
 
+## v102 - the daily rhythm has its own card, and a default from his own commitments (26 Dec 2026)
+
+**What was wrong:** the per-category "counts in the daily rhythm" switch (v77) was a bare checkbox inside the
+category-caps card, on by default, and drawn only for categories with spending in the current period. In
+practice it was invisible, and nothing on screen said what flipping it did to his numbers.
+
+**Where:** `js/planner.js` - `rhythmCard()` (new card, drawn after the saving card), `rhythmDefaultOut()`,
+`rhythmWhy()`, `inRhythm()`; the checkbox is gone from `capsCard()`. `js/i18n.js` (English + Arabic),
+`css/app.css` (`.planRCard`, `.planRRow`, `.planSwitch`, `.planRFoot`), build v102.
+
+**The card:** every category with an entry in this period or the last 90 days, grouped into "In your daily
+figure" and "Out of your daily figure". Each row carries the category, what it holds this period, the switch,
+and one sentence saying where that state comes from and what it does - so he can read the state without
+flipping the switch to find out.
+
+**The default, and why:** a category that carries one of his monthly commitments starts OUT of the rhythm;
+every other category starts IN. His commitments are his own categories (Rent, Gam3eya, Electric, Vape, Loan,
+Feul), so the rule reads his own declaration rather than guessing from names or spellings, and it moves only
+when he adds or removes a commitment - his daily figure cannot drift on its own. His own flip wins over the
+default and is remembered per category; the row then says "You set this yourself."
+
+**The footer:** what is outside the rhythm in money, his daily figure, and what it would be with every
+category in - but only when that figure is honest. When one payment is 30% or more of the spending, or too
+few days of the period have passed, it says so instead of printing a confident number.
+
+**Read-only:** no entry is read differently, none is written, and no setting of his is changed. `planRhythm`
+is the same key v77 used, and only explicit choices are stored in it.
+
+**Undo:** remove `rhythmCard(r) +` from the `html` line in `Planner.render`, and put the checkbox line back in
+`capsCard()` if wanted; the stored `planRhythm` can stay.
+
 ## 2026-12-25 - his monthly responsibilities, and the subtraction on screen (v35)
 
 His words (voice note): "a section where I type in manually like monthly responsibilities that I have to pay ...

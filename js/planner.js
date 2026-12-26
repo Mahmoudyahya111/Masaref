@@ -75,13 +75,41 @@
       return Object.assign({}, e, { amount: net, refundedBack: back, refundedFull: net <= 0.005 });
     });
   }
-  /* what belongs to the daily rhythm: an ordinary entry in a category he left switched on.
-     A one-time payment, or a category he switched off, still counts in the period - never in the daily figure. */
+  /* ---------- the daily rhythm: which categories count as day-to-day spending ----------
+     A category outside the rhythm still counts once in the period total; it is only left out of the daily
+     figure and of the saving worked out from that figure.
+
+     The default is his own declaration, never a name list: a category that carries one of his monthly
+     commitments is a fixed monthly cost he already planned, so it starts outside the rhythm. It only moves
+     when he adds or removes a commitment, so his daily figure never drifts on its own.
+     His own switch always wins and is remembered per category (planRhythm). */
+  let rhythmOutMemo = null, rhythmOutKey = '';
+  function rhythmDefaultOut() {
+    const st = window.UI.state || {};
+    const fixed = (((st.plan || {}).fixed) || []).filter(f => f && f.monthly);
+    const cats = st.cats || [];
+    const key = fixed.map(f => (f.id || '') + '|' + (f.name || '')).join(',') + '#' + cats.map(c => c.id + ':' + c.en).join(',');
+    if (rhythmOutMemo && rhythmOutKey === key) return rhythmOutMemo;
+    const out = new Set();
+    for (const f of fixed) for (const id of catIdsFor(f)) out.add(id);
+    rhythmOutMemo = out; rhythmOutKey = key;
+    return out;
+  }
+  /* where a category's state comes from: him, or the rule above, or plain default */
+  function rhythmWhy(catId) {
+    const r = (window.UI.state.plan && window.UI.state.plan.rhythm) || {};
+    if (r[catId] === false || r[catId] === true) return 'you';
+    return rhythmDefaultOut().has(catId) ? 'commitment' : 'default';
+  }
+  /* a one-time payment is never in the daily rhythm, whatever its category says */
   function inRhythm(e) {
     if (!e) return true;
     if (e.once) return false;
+    const id = e.cat || 'other';
     const r = (window.UI.state.plan && window.UI.state.plan.rhythm) || {};
-    return r[e.cat] !== false;
+    if (r[id] === false) return false;
+    if (r[id] === true) return true;
+    return !rhythmDefaultOut().has(id);
   }
 
   function byCat(outs, cats) {
@@ -800,6 +828,67 @@
     return html;
   }
 
+  /* ---------- the daily rhythm card ----------
+     Every category he has spent in this period or the last three months, what it holds, and one sentence
+     saying what the switch does to his numbers. The footer gives the consequence in money, and never a daily
+     figure the numbers behind it cannot support. */
+  function rhythmCard(r) {
+    const st = window.UI.state;
+    const d90 = dadd(todayStr(), -90);
+    const rowsBy = new Map();
+    for (const e of netExpenses(st.expenses || [])) {
+      if (!isOut(e)) continue;
+      const d = e.date || '';
+      const inPeriod = d >= r.start && d <= r.end;
+      if (!inPeriod && d < d90) continue;
+      const id = e.cat || 'other';
+      const row = rowsBy.get(id) || { id: id, period: 0, n: 0 };
+      if (inPeriod) row.period += Number(e.amount) || 0;
+      row.n++;
+      rowsBy.set(id, row);
+    }
+    const all = [...rowsBy.values()];
+    const state = x => inRhythm({ cat: x.id });
+    const inRows = all.filter(state).sort((a, b) => b.period - a.period);
+    const outRows = all.filter(x => !state(x)).sort((a, b) => b.period - a.period);
+
+    const rowHtml = x => {
+      const c = window.DB.catById(st.cats, x.id);
+      const on = state(x);
+      const why = rhythmWhy(x.id);
+      const source = why === 'commitment' ? t('plRWhyCommit') : (why === 'you' ? t('plRWhyYou') : t('plRWhyDef'));
+      return '<div class="planRRow">' +
+        '<div class="planRTop"><span class="planRName">' + (c.e ? c.e + ' ' : '') + esc(catName(c)) + '</span>' +
+        '<b class="planRAmt">' + (x.period > 0 ? money(x.period) : t('plRNoneThis')) + '</b></div>' +
+        '<label class="planSwitch"><input type="checkbox" data-rhythm="' + esc(x.id) + '"' + (on ? ' checked' : '') + '><span>' + t('plRhythm') + '</span></label>' +
+        '<div class="accNote planRWhy">' + source + ' ' + (on ? t('plRIn') : t('plROut')) + '</div></div>';
+    };
+
+    let html = '<div class="card planRCard"><h3>' + t('plRTitle') + '</h3>' +
+      '<div class="progress" style="text-align:start">' + t('plRIntro') + '</div>';
+    if (!all.length) return html + '<div class="accNote">' + t('plRNone') + '</div></div>';
+    if (inRows.length) html += '<div class="planRHead">' + t('plRGroupIn') + '</div>' + inRows.map(rowHtml).join('');
+    if (outRows.length) html += '<div class="planRHead">' + t('plRGroupOut') + '</div>' + outRows.map(rowHtml).join('');
+
+    /* the footer: the money that is out, then the daily figure - and only when that figure is honest */
+    const outSum = outRows.reduce((a, x) => a + x.period, 0);
+    const base = t('plRFootOut').replace('{x}', money(outSum)).replace('{n}', String(outRows.length));
+    /* the counterfactual is "every category in": every period entry that is not already a matched commitment */
+    const cand = (r.outsAll || []).filter(e => !r.matchedIds.has(e.id) && (e.date || '') <= todayStr());
+    const candSum = cand.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const candMax = cand.reduce((a, e) => Math.max(a, Number(e.amount) || 0), 0);
+    const candShare = candSum > 0 ? candMax / candSum : 0;
+    let foot;
+    if (outSum > 0) {
+      if (!(r.elapsed > 0) || !(candSum > 0)) foot = base + ' ' + t('plRFootNoRate');
+      else if (candShare >= 0.3) foot = base + ' ' + t('plRFootLumpy').replace('{y}', money(r.rate)).replace('{p}', Math.round(candShare * 100) + '%');
+      else foot = base + ' ' + t('plRFoot').replace('{y}', money(r.rate)).replace('{z}', money(candSum / r.elapsed));
+    } else {
+      foot = t('plRFootAllIn') + (r.elapsed > 0 && candSum > 0 ? ' ' + t('plRFootRate').replace('{y}', money(r.rate)) : '');
+    }
+    return html + '<div class="planRFoot">' + foot + '</div></div>';
+  }
+
   function capsCard(r) {
     if (!r.cats.length) return '';
     let html = '<div class="card"><h3>' + t('plCatsTitle') + '</h3><div class="progress" style="text-align:start">' + t('plCatsHint') + '</div>';
@@ -808,7 +897,6 @@
       const sug = suggestion(window.UI.state.expenses, c.id, r);
       const over = cap > 0 && c.total > cap;
       html += '<div class="planCat"><div class="planCatTop"><span>' + c.cat.e + ' ' + esc(catName(c.cat)) + '</span>' +
-        '<label class="planCheck" style="font-size:11.5px"><input type="checkbox" data-rhythm="' + c.id + '"' + (inRhythm({ cat: c.id }) ? ' checked' : '') + '> ' + t('plRhythm') + '</label>' +
         '<b class="' + (over ? 'up' : '') + '">' + money(c.total) + (cap > 0 ? ' / ' + money(cap) : '') + '</b></div>' +
         '<input class="inp planCapInp" data-cap="' + c.id + '" inputmode="decimal" value="' + (cap || '') +
         '" placeholder="' + (sug ? t('plSuggested') + ' ' + sug : t('plNoHistory')) + '">' +
@@ -836,7 +924,7 @@
     if (nm) nm.style.visibility = 'hidden';
 
     let html = '<div class="planTop"><button class="linkbtn planBack" id="plBack"><span class="arw">←</span> ' + t('plBack') + '</button></div>' +
-      ledgerCard(r) + salaryCard(r) + respCard(r) + incomeCard(r) + budgetCard(r) + progressCard(r) + savingCard(r) + changesCard(r) + capsCard(r);
+      ledgerCard(r) + salaryCard(r) + respCard(r) + incomeCard(r) + budgetCard(r) + progressCard(r) + savingCard(r) + rhythmCard(r) + changesCard(r) + capsCard(r);
     html += '<div class="card"><div class="accNote">' + t('plReadOnly') + '</div></div>';
     $('#view').innerHTML = html;
 
@@ -1032,5 +1120,5 @@
     return { varSpent, rhythmSpent, rhythmIds: rhythmOut.map(e => e.id), matchedIds: [...matched], matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0) };
   }
 
-  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, inRhythm, isRefund, refundSums, netExpenses, open, render, suggestion , debug: () => { const st = window.UI.state; const r = compute(st.expenses, st.cats, periodOf(), st.plan); return { spent: r.spent, varSpent: r.varSpent, matched: [...r.matchedIds], rate: r.rate, fixed: (st.plan.fixed || []).map(f => f.name + ':' + f.monthly), cats: (window.UI.state.cats || []).length }; }};
+  window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, inRhythm, rhythmWhy, isRefund, refundSums, netExpenses, open, render, suggestion , debug: () => { const st = window.UI.state; const r = compute(st.expenses, st.cats, periodOf(), st.plan); return { spent: r.spent, varSpent: r.varSpent, matched: [...r.matchedIds], rate: r.rate, fixed: (st.plan.fixed || []).map(f => f.name + ':' + f.monthly), cats: (window.UI.state.cats || []).length }; }};
 })();
