@@ -1,5 +1,29 @@
 # Changes
 
+## v124 - no holdback: the unelapsed share accrues day by day, it is explained and never deducted (26 Dec 2026)
+
+v122 took the part of a one-time payment that had not been reached yet off what was left BEFORE dividing, and
+that double counts: the future share was deducted from the allowance now, and then those same days arrive and
+their share is counted into spending again. It is what collapsed his daily figure to 36.
+
+**Now:** the daily figure is (period total - spent) / days left, where spent already carries the elapsed share
+of any one-time payment. Nothing is held back; the unelapsed share simply accrues as its days arrive, so the
+payment still lands exactly once across the period.
+
+**The line that explains it, without deducting:** "One-time payments: EGP 20,027.25 spread over the 40 days of
+the period at EGP 500.68 a day. EGP 4,005.45 of it is in the spending so far, and the rest arrives day by day."
+
+**The identities, checked on every render, a failure printing a dash and a sentence instead of a figure:**
+spent + the unelapsed share = ordinary spending + the payment; the share x the period's days = the one-time
+total; the daily figure x the days left = what is left.
+
+**Pressed at 390** (19 Dec - 27 Jan, 40 days, 8 elapsed, 32 left, total 26,200, a 20,027.25 one-time payment):
+daily budget 548.83 = 17,562.55 / 32; spent 8,637.45; left 17,562.55 (26,200 - 8,637.45 exactly); 548.83 x 32
+= 17,562.56, a piaster off the left figure from rounding and inside the identity's tolerance; week 500.68 of
+3,841.81 = 548.83 x 7; saving 12,223.75. Entry deleted afterwards, card back to 695.74 / 4,632 / 21,567.81.
+
+**Undo:** restore `const leftFree = Math.max(0, left - onceToCome);` and divide by that instead of `left`.
+
 ## v122 / v123 - the card's own sums subtract, and nothing prints before the entries have landed (26 Dec 2026)
 
 His card at 6:29pm read "Spent in the period EGP 7,088.45 · EGP 3,089.75 left", and 26,200 - 7,088.45 is
