@@ -287,7 +287,9 @@
 
     // today, clipped to the budget window
     const todayCounted = today >= sp.start && today <= sp.end;
-    const tSpentToday = todayCounted ? sumIn(today, today) : 0;
+    /* "Today" is what he actually recorded today and nothing else. A one-time payment's daily share is not
+       money he spent today - it has its own line under this row, so the figure he reads and acts on is his. */
+    const tSpentToday = todayCounted ? plainSum(today, today) : 0;
 
     // today's bar: the daily amount plus whatever earlier days left unspent, less any overspend
     const daysBefore = todayCounted ? Math.max(0, ddiff(sp.start, today)) : 0;
@@ -350,6 +352,7 @@
                 : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(availableToday) + '</span> · ' +
                   nw(tSpentToday > availableToday ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftWord'))))) +
         todayBar() +
+      (todayCounted && dailySpread > 0 ? '<div class="accNote">' + t('plTodayOnceShare').replace('{x}', money(dailySpread)) + '</div>' : '') +
       (weekIsWhole ? '' : row(weekLabel, !weekInWindow
         ? '<span class="budEmpty">' + t('nothingCounted') + '</span>'
         : nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
