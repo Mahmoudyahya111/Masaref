@@ -179,7 +179,15 @@
     const plainSum = (a, b) => outs.filter(e => !e.once && !mid.has(e.id) && e.date >= a && e.date <= b)
       .reduce((x, e) => x + (Number(e.amount) || 0), 0);
     const spent = plainSum(sp.start, today) + onceElapsed;
-    const left = total - spent - onceToCome;
+    /* what is left is simply the period total minus the spending on the row above, so the two always subtract;
+       the part of a one-time payment that has not been reached yet is named on its own line and taken off
+       BEFORE the daily figure is divided - never folded silently into the left figure. */
+    const left = total - spent;
+    const leftFree = Math.max(0, left - onceToCome);
+    /* the card's own identities: if any of them fails, no figure is printed rather than a wrong one */
+    const ok1 = Math.abs((total - spent) - left) < 0.011;                        // left = period total - spent
+    const ok2 = sp.days <= 0 || Math.abs(dailySpread * sp.days - onceSpent) < 0.011; // share x days = the one-time total
+    const identitiesOk = ok1 && ok2;
 
     /* what a payment is called when he wrote no comment: its category, never an empty gap */
     function entryLabel(e) {
@@ -297,14 +305,14 @@
     /* ONE daily figure, and it is the one he can actually spend: what is left of the period divided by the
        days left in it. The plan's own rate (sp.daily) stays where it belongs - in the pill that says whether he
        is ahead of or behind the plan - so the big number and the pace line can never disagree again. */
-    const dayAllow = (!ended && daysLeft > 0) ? Math.round((Math.max(0, left) / daysLeft) * 100) / 100 : sp.daily;
+    const dayAllow = (!ended && daysLeft > 0) ? Math.round((leftFree / daysLeft) * 100) / 100 : sp.daily;
     const carry = daysBefore * dayAllow - spentBefore;
     /* when he is already over the period's plan, a per-day allowance of zero with a huge deduction under it
        is not something a person can act on. Say the fact instead: how far over, and what a day costs from here. */
     /* "over the plan" is measured against the plan's own rate, which is what the pill compares */
     const overPlan = Math.max(0, spent - sp.daily * Math.max(1, elapsed));
     const perDayToRecover = daysLeft > 0 ? Math.max(0, (total - spent) / daysLeft) : 0;
-    const availableToday = Math.max(0, Math.min(dayAllow + carry, Math.max(0, left)));
+    const availableToday = Math.max(0, Math.min(dayAllow + carry, leftFree));
 
     /* the week he is in, counted from the period's own start rather than the calendar: his period begins on a
        date he picks, so a Saturday-to-Friday window split it into a half week and made a week with 3,047 of
@@ -318,7 +326,7 @@
     /* dayAllow x the week's own days, never more than the period has left - so the row can never promise
        money the period does not have, and the daily figure above it always explains it */
     const wPlan = dayAllow * wDays;
-    const wAllow = Math.min(wPlan, Math.max(0, left));
+    const wAllow = Math.min(wPlan, leftFree);
     const wCapped = wPlan - wAllow > 0.5;
     const wEndDay = today < wTo ? today : wTo;
     /* exactly the basis the "Spent in the period" row above uses (sumIn: commitment payments and categories
@@ -328,7 +336,12 @@
     const weekIsWhole = weekInWindow && wDays >= sp.days;
     const weekLabel = t('thisWeek') + ' (' + bfmt(wFrom) + ' → ' + bfmt(wTo) + ')';
 
-    return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(dayAllow) + '</h3>' +
+    /* nothing on this card may render from a partial set of his entries: if the snapshot is not in hand, the
+       card says it is loading instead of printing figures */
+    if (!Array.isArray(state.expenses)) {
+      return '<div class="card budCard"><h3>' + t('budgetTitle') + '</h3><div class="budWhat">' + t('budLoading') + '</div></div>';
+    }
+    return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + (identitiesOk ? money(dayAllow) : '—') + '</h3>' +
       '<div class="budWhat">' + t('plBudWhat') + '</div>' +
       (dailySpread > 0 ? '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' +
         t('plSpreadNote').replace('{x}', money(onceSpent)).replace('{d}', sp.days).replace('{y}', money(dailySpread)) + '</div>' : '') +
@@ -340,6 +353,8 @@
       row(t('periodTotal'), money(total) + ' ' + status) +
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
+      (onceToCome > 0 ? '<div class="accNote">' + t('plOnceToCome').replace('{x}', money(onceToCome)).replace('{y}', money(onceSpent)).replace('{d}', sp.days).replace('{z}', money(onceElapsed)) + '</div>' : '') +
+      (!identitiesOk ? '<div class="accNote up">' + t('budBadSum') + '</div>' : '') +
       (vs && vs.matchedCount ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(Math.max(0, vs.spentAll - vs.varSpent - vs.rhythmSpent))) + '</div>' : '') +
       (vs && vs.rhythmSpent - onceSpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(vs.rhythmSpent - onceSpent)) + '</div>' : '') +
       (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
