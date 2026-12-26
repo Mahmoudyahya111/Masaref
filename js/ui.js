@@ -374,10 +374,14 @@
       row(t('periodTotal'), money(total) + ' ' + status) +
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
-      (onceToCome > 0 ? '<div class="accNote">' + t('plOnceToCome').replace('{y}', money(onceSpent)).replace('{d}', sp.days).replace('{s}', money(dailySpread)).replace('{z}', money(onceElapsed)) + '</div>' : '') +
+      '<div class="accNote">' + t('plSpentCount').replace('{n}', inPeriod.length) + '</div>' +
+      (onceSpent > 0 ? '<details class="budOnce"><summary>' + t('plOnceLine').replace('{n}', onceAll.length).replace('{x}', money(onceSpent)) + '</summary>' +
+        '<div class="budOnceBody"><div class="accNote">' + t('plOnceToCome').replace('{y}', money(onceSpent)).replace('{d}', sp.days).replace('{s}', money(dailySpread)).replace('{z}', money(onceElapsed)) + '</div>' +
+        onceAll.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map(e => '<div class="budOnceRow"><b>' + money(e.amount) + '</b><span>' + esc(e.date || '') + '</span><span>' + esc(window.UI.catName(window.DB.catById(state.cats || [], e.cat))) + '</span></div>').join('') +
+        '</div></details>' : '') +
       ((!identitiesOk || !okC || !okD) ? '<div class="accNote up">' + t('budBadSum') + '</div>' : '') +
       (matchedSpent > 0 ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(matchedSpent)) + '</div>' : '') +
-      (rhythmOnlySpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(rhythmOnlySpent)) + '</div>' : '') +
+      (rhythmOnlySpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(rhythmOnlySpent)) + ' · ' + t('plRhythmCount').replace('{n}', rhythmOuts.length) + '</div>' : '') +
       (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
       row(t('todayBudget'), !todayCounted
         ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'

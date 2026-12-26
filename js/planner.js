@@ -153,7 +153,9 @@
        including the days before he bought it, so the day of purchase is not punished. The projection is the
        rate over the WHOLE period, which makes the payment land exactly once: not once in the rate and again
        in the projection. */
-    const onceOuts = outs.filter(e => e.once);
+    /* one-time money that is also a commitment payment is counted once as that commitment, so it is not
+       one-time money here either: one definition, used by the card and by this planner alike */
+    const onceOuts = outs.filter(e => e.once && !matchedIds.has(e.id));
     const onceSpent = onceOuts.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const onceShare = days > 0 ? onceSpent / days : 0;
     const varOuts = outs.filter(e => !matchedIds.has(e.id) && inRhythm(e));
@@ -1138,7 +1140,7 @@
     const varSpent = variable.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const rhythmSpent = rhythmOut.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const biggest = variable.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0] || null;
-    const onceSpent = outs.filter(e => e.once).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const onceSpent = outs.filter(e => e.once && !matched.has(e.id)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const days = Math.max(1, Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) + 1);
     return { varSpent, rhythmSpent, rhythmIds: rhythmOut.map(e => e.id), matchedIds: [...matched], matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0), onceSpent, onceShare: onceSpent / days, days };
   }
