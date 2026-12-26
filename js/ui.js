@@ -200,7 +200,9 @@
       const varSpent = spent;
       /* his own rate carries the one-time payment's daily share, so the figure he reads is what a day costs him */
       const onceShare = (vs && vs.onceShare) ? vs.onceShare : 0;
-      const pacePerDay = varSpent / elapsed + onceShare;
+      /* his variable spending over the days elapsed, plus the one-time payment's daily share - never the
+         spending total, which already contains the whole payment and would count it a second time here */
+      const pacePerDay = ((vs && vs.varSpent != null) ? vs.varSpent : varSpent) / elapsed + onceShare;
       const tooYoung = elapsed < 7;
       const tooLumpy = vs && vs.lumpShare >= 0.3;
       if (tooYoung && !tooLumpy) {
