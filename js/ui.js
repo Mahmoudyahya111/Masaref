@@ -217,7 +217,7 @@
       const rateFromSpending = elapsed > 0 ? rateBase / elapsed : 0;
       const pacePerDay = rateFromSpending + onceShare;
       const rateParts = money(rateFromSpending) + ' ' + t('plPerDayIs') + ' (' + money(rateBase) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + ')' +
-        (onceShare > 0 ? ' + ' + money(onceShare) + ' ' + t('plPerDayIs') + ' ' + t('plOnceShort') + ' = ' + money(pacePerDay) + ' ' + t('plPerDayIs') : '');
+        (onceShare > 0 ? ' + ' + money(onceShare) + ' ' + t('plPerDayOfOnce') + ' = ' + money(pacePerDay) + ' ' + t('plPerDayIs') : '');
       const tooYoung = elapsed < 7;
       const tooLumpy = vs && vs.lumpShare >= 0.3;
       if (tooYoung && !tooLumpy) {
