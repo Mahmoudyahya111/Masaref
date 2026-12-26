@@ -329,7 +329,10 @@
     const okC = daysLeft <= 0 || Math.abs(dayAllow * daysLeft - Math.max(0, left)) <= 0.005 * daysLeft + 0.011;
     /* and the rate's own parts must add to it: no line may print a second version of the one-time share */
     const okD = elapsed <= 0 || Math.abs((rateSpent / elapsed + dailySpread) * elapsed - (rateSpent + dailySpread * elapsed)) < 0.011;
-    const carry = daysBefore * dayAllow - spentBefore;
+    /* NO carry-over. The daily figure is what is left over the days left, so every unspent or overspent pound is
+       already inside it; banking the elapsed days on top of it counted history twice and collapsed today's
+       allowance to a few pounds while the card said 597.24 a day. */
+    const carry = 0;
     /* when he is already over the period's plan, a per-day allowance of zero with a huge deduction under it
        is not something a person can act on. Say the fact instead: how far over, and what a day costs from here. */
     /* "over the plan" is measured against the plan's own rate, which is what the pill compares */
