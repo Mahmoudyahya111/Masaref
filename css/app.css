@@ -402,3 +402,7 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
   .planSwitch{font-size:12px;align-items:flex-start}
   .planSwitch input{margin-top:1px}
 }
+
+/* the refund picker inside the entry sheet: the amount label must not sit against the last row */
+#refundBlock .planPickList{margin-bottom:12px}
+#refundBlock .planPickRow{padding:10px}

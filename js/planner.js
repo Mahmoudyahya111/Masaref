@@ -872,7 +872,8 @@
 
     /* the footer: the money that is out, then the daily figure - and only when that figure is honest */
     const outSum = outRows.reduce((a, x) => a + x.period, 0);
-    const base = t('plRFootOut').replace('{x}', money(outSum)).replace('{n}', String(outRows.length));
+    const base = (outRows.length === 1 ? t('plRFootOutOne') : t('plRFootOut'))
+      .replace('{x}', money(outSum)).replace('{n}', String(outRows.length));
     /* the counterfactual is "every category in": every period entry that is not already a matched commitment */
     const cand = (r.outsAll || []).filter(e => !r.matchedIds.has(e.id) && (e.date || '') <= todayStr());
     const candSum = cand.reduce((a, e) => a + (Number(e.amount) || 0), 0);
@@ -882,7 +883,12 @@
     if (outSum > 0) {
       if (!(r.elapsed > 0) || !(candSum > 0)) foot = base + ' ' + t('plRFootNoRate');
       else if (candShare >= 0.3) foot = base + ' ' + t('plRFootLumpy').replace('{y}', money(r.rate)).replace('{p}', Math.round(candShare * 100) + '%');
-      else foot = base + ' ' + t('plRFoot').replace('{y}', money(r.rate)).replace('{z}', money(candSum / r.elapsed));
+      else {
+        const z = candSum / r.elapsed;
+        /* the same figure twice would read as a bug: say why it does not move */
+        foot = Math.abs(z - r.rate) < 0.01 ? base + ' ' + t('plRFootSame')
+          : base + ' ' + t('plRFoot').replace('{y}', money(r.rate)).replace('{z}', money(z));
+      }
     } else {
       foot = t('plRFootAllIn') + (r.elapsed > 0 && candSum > 0 ? ' ' + t('plRFootRate').replace('{y}', money(r.rate)) : '');
     }
