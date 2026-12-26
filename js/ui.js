@@ -198,7 +198,9 @@
          and must not be spread across the days and projected forward. And no rate at all from a period
          too young, or from one payment that dominates it. */
       const varSpent = spent;
-      const pacePerDay = varSpent / elapsed;
+      /* his own rate carries the one-time payment's daily share, so the figure he reads is what a day costs him */
+      const onceShare = (vs && vs.onceShare) ? vs.onceShare : 0;
+      const pacePerDay = varSpent / elapsed + onceShare;
       const tooYoung = elapsed < 7;
       const tooLumpy = vs && vs.lumpShare >= 0.3;
       if (tooYoung && !tooLumpy) {
@@ -207,13 +209,13 @@
         paceCls = 'ok';
         /* named as his own spending rate, so it can never be read as the daily budget printed above it */
         pace = t('plPaceRateLead') + ' ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' (' + money(varSpent) + ' ' +
-          t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + ') · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) +
+          t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + (onceShare > 0 ? ', ' + t('plOnceShare').replace('{x}', money(onceShare)) : '') + ') · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) +
           (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');
       } else if (tooLumpy) {
         /* same sentence as the caveat under the saving figure: the rate is given, and the warning with it */
         paceCls = 'ok';
         pace = t('plPaceRateLead') + ' ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' (' + money(varSpent) + ' ' +
-          t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + ') · ' +
+          t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + (onceShare > 0 ? ', ' + t('plOnceShare').replace('{x}', money(onceShare)) : '') + ') · ' +
           (vs && vs.biggest ? t('plCaveatLump').replace('{x}', money(vs.biggest.amount)).replace('{p}', Math.round(vs.lumpShare * 100)) : '') +
           (tooYoung ? ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) : '') +
           (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');

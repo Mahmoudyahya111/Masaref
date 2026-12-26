@@ -148,14 +148,20 @@
       const st = paidState(f, { outsAll: pool, start, fixed: fixedList });
       (st.linked || (st.entry ? [st.entry] : [])).forEach(e => matchedIds.add(e.id));
     }
-    /* one-time payments: out of the daily rate (so the day he bought it is not punished) but counted in full
-       in the period's spending and so in the saving - the money has already left his pocket */
+    /* one-time payments, as he asked for them (26 Dec): the amount is divided evenly over the period's days,
+       and that share is part of his observed daily rate - 1,000 over 39 days costs 25.64 a day, every day,
+       including the days before he bought it, so the day of purchase is not punished. The projection is the
+       rate over the WHOLE period, which makes the payment land exactly once: not once in the rate and again
+       in the projection. */
     const onceOuts = outs.filter(e => e.once);
     const onceSpent = onceOuts.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const onceShare = days > 0 ? onceSpent / days : 0;
     const varOuts = outs.filter(e => !matchedIds.has(e.id) && inRhythm(e));
     const rhythmSpent = outs.filter(e => !inRhythm(e)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const rhythmOnly = Math.max(0, rhythmSpent - onceSpent);   // rhythm spending that is not one-time money
     const varSpent = sum(varOuts);
-    const rate = elapsed > 0 ? varSpent / elapsed : 0;
+    const rateVar = elapsed > 0 ? varSpent / elapsed : 0;
+    const rate = rateVar + onceShare;                          // his own rate, with the payment's daily share in it
     /* do not extrapolate from a period too young to have a rate, or from one lump that dominates it */
     const biggest = varOuts.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0] || null;
     const lumpShare = (biggest && varSpent > 0) ? (Number(biggest.amount) || 0) / varSpent : 0;
@@ -165,7 +171,8 @@
        payment dominates the spending (a rate would be fiction) - and, separately, when there is no income at all. */
     /* never hide the figure: the caveat travels with it instead (v94) */
     const canProject = !ended && !notStarted && varSpent > 0;
-    const projected = canProject ? spent + rate * daysLeft : spent;
+    /* single-counted by construction: the rhythm money that is not one-time, plus his rate over the period */
+    const projected = canProject ? rhythmOnly + rate * days : spent;
     /* what he records is the truth: a salary entry in the period is the income the projection uses.
        If none is inside it, the salary received just before it funds it - the most recent one, and only
        when it falls inside the previous period of the same length, so one salary can never fund two. */
@@ -192,8 +199,8 @@
     const savings = (income > 0 && canProject) ? income - projected : null;
     /* the same projection with the one big payment left out, so he can see which he believes */
     const varNoLump = biggest ? Math.max(0, varSpent - (Number(biggest.amount) || 0)) : varSpent;
-    const rateNoLump = elapsed > 0 ? varNoLump / elapsed : 0;
-    const projectedNoLump = canProject ? spent + rateNoLump * daysLeft : spent;
+    const rateNoLump = (elapsed > 0 ? varNoLump / elapsed : 0) + onceShare;
+    const projectedNoLump = canProject ? rhythmOnly + rateNoLump * days : spent;
     const savingsNoLump = (income > 0 && canProject) ? income - projectedNoLump : null;
     const savingsAtBudget = (income > 0 && budget > 0) ? income - budget : null;
     const enough = spent > 0 && outs.length >= 5 && elapsed >= 5;
@@ -212,7 +219,7 @@
       start, end, days, notStarted, ended, isNow, elapsed, daysLeft, spent, incomeIn, income, incomeSrc, nearIncome, budget,
       rate, projected, savings, savingsNoLump, projectedNoLump, rateNoLump, savingsAtBudget, enough, cats: catRows, top: catRows[0] || null, count: outs.length,
       refundsUnmatched, refundsUnmatchedSum: sum(refundsUnmatched), fixed, fixedMonthly, fixedThisMonth, lastSpent, prevStart, prevEnd, outsAll, pool, varSpent, rhythmSpent, matchedIds, rate, matchedCount: matchedIds.size,
-      biggest, lumpShare, tooYoung, tooLumpy, canProject, onceSpent, onceCount: onceOuts.length,
+      biggest, lumpShare, tooYoung, tooLumpy, canProject, onceSpent, onceCount: onceOuts.length, onceShare, rateVar,
       canSpend: income > 0 ? income - fixedThisMonth : null,
       savingAtLast: (income > 0 && lastSpent > 0) ? income - lastSpent : null,
       savingNet: (income > 0 && canProject ? income - projected - unpaidFixed : null), paidFixed, unpaidFixed, recordedNotAdded, incomeFrom
@@ -298,7 +305,7 @@
         '<b class="nw ' + (save >= 0 ? 'down' : 'up') + '">' + sign + money(Math.abs(save)) + '</b>' +
         ' <span class="budOf">' + t('plSavedPct') + ' ' + money(r.income) + '</span>') +
       '<div class="accNote">' + t('plPaceRateLead') + ' ' + money(r.rate) + ' ' + t('plPerDayIs') + ' (' + money(r.varSpent) + ' ' +
-        t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord') + ')' +
+        t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord') + (r.onceSpent > 0 ? ', ' + t('plOnceShare').replace('{x}', money(r.onceShare)) : '') + ')' +
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
         (r.unpaidFixed > 0 && r.savings !== null ? ' · ' + t('plBeforeUnpaid') + ' ' + money(r.savings) : '') +
         (r.unpaidFixed > 0 ? ' · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) : '') +
@@ -781,6 +788,7 @@
     }
     html += '<div class="planStep">' + t('plRatePre') + ' <b>' + money(r.varSpent) + '</b> ' + t('plInWord') + ' <b>' +
       r.elapsed + ' ' + t('plDaysWord') + '</b> → <b>' + money(r.rate) + '</b> ' + t('plPerDayIs') +
+      (r.onceSpent > 0 ? ' · ' + t('plOnceShare').replace('{x}', money(r.onceShare)) : '') +
       (r.matchedCount ? ' · ' + t('plRateExcl') : '') + '</div>';
     if (r.isNow && r.daysLeft > 0) {
       html += '<div class="planStep">' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' × ' + money(r.rate) +
@@ -1129,7 +1137,9 @@
     const varSpent = variable.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const rhythmSpent = rhythmOut.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const biggest = variable.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0] || null;
-    return { varSpent, rhythmSpent, rhythmIds: rhythmOut.map(e => e.id), matchedIds: [...matched], matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0) };
+    const onceSpent = outs.filter(e => e.once).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const days = Math.max(1, Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) + 1);
+    return { varSpent, rhythmSpent, rhythmIds: rhythmOut.map(e => e.id), matchedIds: [...matched], matchedCount: matched.size, biggest, lumpShare: varSpent > 0 && biggest ? (Number(biggest.amount) || 0) / varSpent : 0, spentAll: outs.reduce((a, e) => a + (Number(e.amount) || 0), 0), onceSpent, onceShare: onceSpent / days, days };
   }
 
   window.Planner = { settings, saveSettings, compute, homeCard, dailySavingHtml, varSpentFor, inRhythm, rhythmWhy, isRefund, refundSums, netExpenses, open, render, suggestion , debug: () => { const st = window.UI.state; const r = compute(st.expenses, st.cats, periodOf(), st.plan); return { spent: r.spent, varSpent: r.varSpent, matched: [...r.matchedIds], rate: r.rate, fixed: (st.plan.fixed || []).map(f => f.name + ':' + f.monthly), cats: (window.UI.state.cats || []).length }; }};
