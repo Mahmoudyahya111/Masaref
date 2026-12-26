@@ -1,5 +1,38 @@
 # Changes
 
+## v122 / v123 - the card's own sums subtract, and nothing prints before the entries have landed (26 Dec 2026)
+
+His card at 6:29pm read "Spent in the period EGP 7,088.45 · EGP 3,089.75 left", and 26,200 - 7,088.45 is
+19,111.55, not 3,089.75. The three lines that looked like three different snapshots were in fact one:
+
+- plain spending 3,083, one-time payment 20,027.25 over 40 days = 500.68 a day
+- spent = 3,083 + 8 days of the share (4,005.45) = 7,088.45
+- the share still to come = 20,027.25 - 4,005.45 = 16,021.80
+- left = 26,200 - 7,088.45 - 16,021.80 = 3,089.75
+- rate = 3,083 / 8 = 385.38, plus 500.68 = 886.06
+
+So it was not a load-order fault and not a cache: it was the model I put in at v117, which showed spending with
+only the elapsed share while the left figure carried the whole payment, so the two could not subtract. The
+arithmetic was right and the presentation was wrong.
+
+**v122:** `left = period total - spent`, so the row always subtracts. The part of a one-time payment not yet
+reached is named on its own line ("One-time payments still to come this period: EGP 16,021.80 - that is EGP
+20,027.25 divided over the 40 days of the period, of which EGP 4,005.45 is already in the spending above") and
+taken off BEFORE the daily figure is divided. Three identities are checked on every render - left = total -
+spent, the share x the period's days = the one-time total, and the figures the rate is built from - and if any
+fails the daily figure prints as a dash with a sentence saying so instead of a wrong number.
+
+**v123:** `state.expensesReady` is set only after `DB.allExpenses()` has returned, and the card prints
+"Loading your entries..." until it is true. Pressed: forcing the flag false renders the loading card with no
+figures; restoring it renders the card as before.
+
+**Worked example, pressed at 390** (19 Dec - 27 Jan, 40 days, 8 elapsed, 32 left, total 26,200, a 20,027.25
+one-time payment): spent 8,637.45, 17,562.55 left (they subtract), the still-to-come line 16,021.80, daily
+budget 48.15 = 1,540.75 / 32, today's share 500.68, rate 579 + 500.68 = 1,079.68, saving 12,223.75.
+
+**Undo:** restore `const left = total - spent - onceToCome;`, drop the identity checks and the
+`expensesReady` flag; nothing else depends on them.
+
 ## v117 - v121 - one denominator, a rate that adds up, and a Today row that means today (26 Dec 2026)
 
 Follow-on from v114-v116, from his own card and two decisions.
