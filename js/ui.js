@@ -285,8 +285,17 @@
     const wFrom = wsStr > sp.start ? wsStr : sp.start;
     const wTo = weStr < sp.end ? weStr : sp.end;
     const weekInWindow = wFrom <= wTo;
-    const wAllow = weekInWindow ? dayAllow * (ddiff(wFrom, wTo) + 1) : 0;
-    const wSpent = weekInWindow ? sumIn(wFrom, (today < wTo ? today : wTo)) : 0;
+    /* the week's own days, the plan's own rate over them, and never more than the period has left.
+       The figure is dayAllow x days by construction, so it cannot tell a story the daily figure above
+       does not: the carry-over is a today-only figure and is named as such rather than folded in here. */
+    const wDays = weekInWindow ? ddiff(wFrom, wTo) + 1 : 0;
+    const wPlan = dayAllow * wDays;
+    const wAllow = Math.min(wPlan, Math.max(0, left));
+    const wCapped = wPlan - wAllow > 0.5;
+    const wEndDay = today < wTo ? today : wTo;
+    /* the same basis as the "Spent in the period" row above, so the two rows can never disagree */
+    const sumAll = (from, to) => outs.filter(e => e.date >= from && e.date <= to).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const wSpent = weekInWindow ? sumAll(wFrom, wEndDay) : 0;
     /* if the week window is the whole elapsed period, the row would only repeat the spent row above it */
     const weekIsWhole = weekInWindow && wFrom <= sp.start && wTo >= (today < sp.end ? today : sp.end);
 
@@ -315,6 +324,9 @@
         ? '<span class="budEmpty">' + t('nothingCounted') + '</span>'
         : nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
           nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow)))) +
+      (weekIsWhole || !weekInWindow ? '' : (wCapped
+        ? '<div class="accNote">' + t('plWeekCap').replace('{x}', money(wAllow)) + '</div>'
+        : (carry > 0.5 && !overPlan ? '<div class="accNote">' + t('plWeekCarryOnly') + '</div>' : ''))) +
       (window.Planner ? window.Planner.dailySavingHtml() : '') +
       '</div>';
   }

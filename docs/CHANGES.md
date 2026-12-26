@@ -1,5 +1,33 @@
 # Changes
 
+## v104 - the week row is seven days of the daily figure, and the two rows above it agree with it (26 Dec 2026)
+
+His words: "The weekly spending does not look right as total i have around 23k so if i spend 10k will be over
+in 2 weeks". His card read: period total 26,200, spent 3,047, 23,153 left, 32 days left, daily figure 723.53,
+then "This week: EGP 0 of EGP 10,164.94".
+
+**Two faults, both in the week row of the daily budget card (`budgetBlock()` in `js/ui.js`):**
+
+1. **The week's spending used a different basis from the spent row above it.** The week summed only the
+   variable figure (commitment payments and categories out of the rhythm excluded), while "Spent in the
+   period" sums everything. So a week in which he paid a commitment read "EGP 0" under a period that read
+   3,047. The week now sums the same entries as the period row, on the same test, so the two cannot disagree.
+2. **The week's allowance was the daily figure over the window without any relation to what is left.** It is
+   now the daily figure times the week's own days, capped at what the period has left, and when the cap bites
+   the row says so in words. The carry-over is a today-only figure: it is not folded into the week, and when
+   there is one the card says that instead of leaving him to wonder why today allows more than the week.
+
+**Checked arithmetic on his numbers:** 723.53 x 7 = 5,064.71; 5,064.71 x (32/7) = 23,153 = exactly what he has
+left, so the week and the period now agree. The old figure, 10,164.94, was about fourteen days of the daily
+figure and no reading of the row above it could produce it.
+
+**Where:** `js/ui.js` (`budgetBlock()`), `js/i18n.js` (`plWeekCap`, `plWeekCarryOnly`), build v104.
+
+**Read-only:** nothing in his records is read differently, written, or re-dated; this is card arithmetic only.
+
+**Undo:** restore `const wAllow = weekInWindow ? dayAllow * (ddiff(wFrom, wTo) + 1) : 0;` and
+`const wSpent = weekInWindow ? sumIn(wFrom, (today < wTo ? today : wTo)) : 0;` and drop the two note lines.
+
 ## v102 - the daily rhythm has its own card, and a default from his own commitments (26 Dec 2026)
 
 **What was wrong:** the per-category "counts in the daily rhythm" switch (v77) was a bare checkbox inside the
