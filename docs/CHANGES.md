@@ -1,5 +1,36 @@
 # Changes
 
+## v110 / v111 - the saving names the one-time money it has already taken off (26 Dec 2026)
+
+His words: "whenever I put a money that is a one-time payment, it doesn't subtract from the savings because
+technically since that money is out of my pocket, my savings would reduce. What I want is that even though
+it's a one-time commitment, it gets divided by the period the budget is set on."
+
+**What the arithmetic already did, and what it did not.** The payment was never missing from the saving. In
+`compute()` it is inside `spent`, and `spent` is what the projection starts from, so the saving drops by the
+full amount the moment it is recorded - once. It is also out of the daily rate (so the day of purchase is not
+punished) and therefore not counted a second time through the rate. Pressed on the test profile: adding
+1,200 on 23 Dec took spent 5,032 → 6,232, projected 22,981 → 24,181, saving 32,830 → 31,630, and left the
+daily rate at 579. Removing it put every figure back.
+
+What was wrong was that nothing said so, and "spread across the period" reads as "not counted". The daily
+rate and the daily figure absorb the money over the rest of the period, which is the spreading he asked for;
+spreading it into the rate *as well* would count it twice, because the rate is multiplied by the days left
+and added to a spending total that already contains it.
+
+**Now:** both the daily budget card and the planner's saving card carry one line in money:
+"One-time payments already taken off this saving in full: EGP 1,200 in one entry - out of the daily rate,
+never out of the saving." It disappears when there are none. The "Outside the daily rhythm" note no longer
+names one-time payments among the categories whose money it totals, since they have their own line and their
+own amount.
+
+**Where:** `js/planner.js` (`compute()` returns `onceSpent` and `onceCount`; `dailySavingHtml()`;
+`savingCard()`), `js/ui.js` (`rhythmNames()`), `js/i18n.js` (`plOnceOff`, `plOnceOffOne`), build v111.
+
+**Read-only:** nothing in his records is read differently, written or re-dated. No figure is withheld.
+
+**Undo:** drop the two `plOnceOff` note lines and the `onceSpent`/`onceCount` fields.
+
 ## v105 - the week is a slice of his period, not the calendar week (26 Dec 2026)
 
 **What was still wrong after v104:** the row said "This week" but meant the calendar week (Saturday to
