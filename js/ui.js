@@ -201,14 +201,15 @@
         /* a young period is a caveat: give the rate and say how few days it rests on, because the saving
            figure below is worked out from exactly this rate and must not contradict it */
         paceCls = 'ok';
-        pace = t('plRatePre') + ' ' + money(varSpent) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') +
-          ' = ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) +
+        /* named as his own spending rate, so it can never be read as the daily budget printed above it */
+        pace = t('plPaceRateLead') + ' ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' (' + money(varSpent) + ' ' +
+          t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + ') · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) +
           (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');
       } else if (tooLumpy) {
         /* same sentence as the caveat under the saving figure: the rate is given, and the warning with it */
         paceCls = 'ok';
-        pace = t('plRatePre') + ' ' + money(varSpent) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') +
-          ' = ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' · ' +
+        pace = t('plPaceRateLead') + ' ' + money(pacePerDay) + ' ' + t('plPerDayIs') + ' (' + money(varSpent) + ' ' +
+          t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + ') · ' +
           (vs && vs.biggest ? t('plCaveatLump').replace('{x}', money(vs.biggest.amount)).replace('{p}', Math.round(vs.lumpShare * 100)) : '') +
           (tooYoung ? ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) : '') +
           (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');
