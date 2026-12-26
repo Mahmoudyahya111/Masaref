@@ -1,5 +1,43 @@
 # Changes
 
+## v114 / v115 / v116 - a one-time payment is spread over the period, in the rate and in what is left (26 Dec 2026)
+
+His words, spoken 5:46 and 5:47: "if I spend 1,000 and I put it as a one-time payment, it divides the 1,000 on
+the period I put and then adds the daily charge according to what was left after the division", and "since I
+spent an X amount per day, that just in turn means that on that day I spent for example a 50, so my daily
+spending should be also adjusted accordingly".
+
+**Before:** a one-time payment was excluded from the daily rate and from the card's spending, so it did not
+touch the daily figure at all - the 1,000 was invisible until it showed up in the saving.
+
+**Now, three parts:**
+1. `js/ui.js` (`budgetBlock`): spending on the card is every entry of his except a commitment payment already
+   counted once as a commitment. One-time money and out-of-rhythm money are money out of his pocket and now
+   reduce what is left before the daily figure is divided by the days remaining. (`inPeriod` and `sumIn` no
+   longer filter by `varOnly`.)
+2. `js/planner.js` (`compute`): a one-time payment is divided evenly over the period's days and that share is
+   part of his observed rate - 1,000 over 39 days = 25.64 a day, every day, including the days before he
+   bought it. The projection is the rate over the whole period plus the rhythm spending that is not one-time,
+   so the payment lands exactly once: never once in the rate and again in the projection.
+3. `js/ui.js` (pace line) and `js/planner.js` (saving working): the rate printed is the variable spending over
+   the elapsed days plus the one-time share, and the share is named in money.
+
+**Worked example, pressed at 390** (period 19 Dec - 26 Jan, 39 days, 8 elapsed, 31 left, total 26,199.81,
+income 56,731, one 1,000 one-time payment added mid-period): daily budget 695.74 → 663.48 (-32.26 = 1,000/31);
+spent 4,632 → 5,632; left 21,567.81 → 20,567.81; rate 579 → 604.64 (+25.64 = 1,000/39); projected 22,981 →
+23,981; saving 32,830 → 31,830. The entry was removed afterwards and every figure returned.
+
+**Two denominators, deliberately:** the rate divides the payment by the period's days (what a period day
+costs), the allowance divides what is left by the days remaining. Both are correct in their own frame and they
+converge as the period ends. The plan pill now reads "behind the plan" on the day a one-time payment is
+recorded, because the card's spending includes it and the pill compares spending with the elapsed plan.
+
+**Read-only:** no entry of his is read differently, written, re-dated or deleted; no figure is withheld.
+
+**Undo:** in `js/ui.js` restore `const inPeriod = outs.filter(... && varOnly(e))`, `sumIn` with `varOnly`, and
+`const pacePerDay = varSpent / elapsed;`; in `js/planner.js` restore `const rate = elapsed > 0 ? varSpent /
+elapsed : 0;` and `const projected = canProject ? spent + rate * daysLeft : spent;`.
+
 ## v110 / v111 - the saving names the one-time money it has already taken off (26 Dec 2026)
 
 His words: "whenever I put a money that is a one-time payment, it doesn't subtract from the savings because
