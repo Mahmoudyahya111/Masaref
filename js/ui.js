@@ -248,8 +248,10 @@
     function rhythmNames() {
       const names = [];
       const seen = new Set();
-      outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && !rhythmOk(e)).forEach(e => {
-        const label = e.once ? t('plOnceShort') : window.UI.catName(window.DB.catById(state.cats, e.cat));
+      /* one-time payments have their own line and their own amount: naming them here would make it look as
+         though they were part of the number this note prints */
+      outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && !rhythmOk(e) && !e.once).forEach(e => {
+        const label = window.UI.catName(window.DB.catById(state.cats, e.cat));
         if (!seen.has(label)) { seen.add(label); names.push(label); }
       });
       return names.slice(0, 4).join(' · ');

@@ -302,7 +302,7 @@
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
         (r.unpaidFixed > 0 && r.savings !== null ? ' · ' + t('plBeforeUnpaid') + ' ' + money(r.savings) : '') +
         (r.unpaidFixed > 0 ? ' · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) : '') +
-        (r.onceSpent > 0 ? ' · ' + t('plOnceOff').replace('{x}', money(r.onceSpent)).replace('{n}', r.onceCount) : '') +
+        (r.onceSpent > 0 ? ' · ' + t(r.onceCount === 1 ? 'plOnceOffOne' : 'plOnceOff').replace('{x}', money(r.onceSpent)).replace('{n}', r.onceCount) : '') +
         (r.isPast ? ' · ' + t('plPastShort') : '') + '</div>' +
         (youngCaveat(r) ? '<div class="accNote">' + youngCaveat(r) + '</div>' : '') +
         '<div class="accNote">' + caveatText(r) + '</div>' +
@@ -787,7 +787,7 @@
         ' = <b>' + money(r.rate * r.daysLeft) + '</b></div>';
     }
     html += '<div class="planStep">' + t('plProjected') + ' <b>' + money(r.projected) + '</b></div>';
-    if (r.onceSpent > 0) html += '<div class="accNote">' + t('plOnceOff').replace('{x}', money(r.onceSpent)).replace('{n}', r.onceCount) + '</div>';
+    if (r.onceSpent > 0) html += '<div class="accNote">' + t(r.onceCount === 1 ? 'plOnceOffOne' : 'plOnceOff').replace('{x}', money(r.onceSpent)).replace('{n}', r.onceCount) + '</div>';
 
     if (r.savings === null && r.isNow) {
       html += '<div class="planThin">' + t('plThinLong').replace('{n}', r.count).replace('{d}', r.elapsed) + '</div>';
