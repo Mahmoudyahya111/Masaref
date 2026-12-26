@@ -11,6 +11,47 @@
     if (d && d.dataset && d.dataset.fold) foldState[d.dataset.fold] = d.open;
   }, true);
 
+  /* ---------- theme: Dark / Light / Follow the phone ----------
+     A device preference, not his data: it lives in localStorage and is never synced. "Follow the phone" keeps no
+     attribute on <html>, so the stylesheet's prefers-color-scheme rules follow the phone live, with no reload. */
+  const THEME_KEY = 'm_theme';
+  function themeChoice() {
+    try { const v = localStorage.getItem(THEME_KEY); return (v === 'dark' || v === 'light') ? v : 'auto'; }
+    catch (e) { return 'auto'; }
+  }
+  function themeEffective() {
+    const c = themeChoice();
+    if (c !== 'auto') return c;
+    try { return (window.matchMedia && window.matchMedia('(prefers-color-scheme:dark)').matches) ? 'dark' : 'light'; }
+    catch (e) { return 'light'; }
+  }
+  function themeLabel(c) { return t('theme' + (c === 'dark' ? 'Dark' : c === 'light' ? 'Light' : 'Auto')); }
+  function applyTheme() {
+    const c = themeChoice(), root = document.documentElement;
+    if (c === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', c);
+    const btn = document.getElementById('themeBtn');
+    if (btn) {
+      btn.dataset.choice = c;
+      const lbl = t('theme') + ': ' + themeLabel(c);
+      btn.setAttribute('aria-label', lbl);
+      btn.setAttribute('title', lbl);
+    }
+  }
+  function setTheme(c) {
+    const v = (c === 'dark' || c === 'light') ? c : 'auto';
+    try { localStorage.setItem(THEME_KEY, v); } catch (e) {}
+    applyTheme();
+  }
+  /* the Settings row: pick any of the three directly, and the sentence under it says which one is on */
+  document.addEventListener('click', ev => {
+    const b = ev.target && ev.target.closest ? ev.target.closest('[data-theme-choice]') : null;
+    if (!b) return;
+    setTheme(b.dataset.themeChoice);
+    document.querySelectorAll('[data-theme-choice]').forEach(x => x.classList.toggle('on', x.dataset.themeChoice === themeChoice()));
+    const line = document.getElementById('themeNowLine');
+    if (line) line.textContent = t('themeNow').replace('{x}', themeLabel(themeChoice()));
+  });
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
@@ -1083,6 +1124,7 @@
 
   function render() {
     if (!routedOnce) { routedOnce = true; state.tab = routeFromAddress(); }   // a reload lands where he was
+    applyTheme();                                                             // its label follows the language
     document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
     const monthTabs = state.tab === 'home' || state.tab === 'insights';
     const pm = $('#prevM'), nm = $('#nextM');
@@ -1096,5 +1138,5 @@
     else window.Pages.renderSettings();
   }
 
-  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, accountsTotal, accountsTotalCard, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, routeInAddress, navPush, navBack, stack, budgetBlock };
+  window.UI = { state, load, render, refresh, toast, openSheet, viewReceipt, money, esc, catOf, catName, monthLabel, dayLabel, closeSheet, pickAccount, balances, accountsTotal, accountsTotalCard, activeAccounts, accountName, accLabel, isIn, isOut, isMove, goTab, setTab, routeInAddress, navPush, navBack, stack, budgetBlock, themeChoice, themeEffective, themeLabel, applyTheme, setTheme };
 })();

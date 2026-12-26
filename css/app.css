@@ -3,11 +3,16 @@
   --accent:#0f766e; --accent-soft:#e6f4f1; --danger:#b42318; --radius:16px;
   --shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.06);
 }
+/* The dark palette is written twice on purpose: once for "Follow the phone" (the media query) and once for
+   when he picks Dark himself (:root[data-theme=dark]). The values are identical - edit both together. */
 @media (prefers-color-scheme:dark){
-  :root{--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--muted:#8b949e;--line:#232b36;
+  :root:not([data-theme=light]){--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--muted:#8b949e;--line:#232b36;
   --accent:#2dd4bf;--accent-soft:#10312e;--danger:#ff7b72;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);}
 }
+:root[data-theme=dark]{--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--muted:#8b949e;--line:#232b36;
+  --accent:#2dd4bf;--accent-soft:#10312e;--danger:#ff7b72;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
@@ -23,6 +28,10 @@ body{
 .navBtn{border:0;background:var(--card);color:var(--ink);width:38px;height:38px;border-radius:12px;
   font-size:22px;line-height:1;box-shadow:var(--shadow);cursor:pointer;font-family:inherit}
 .navBtn:active{transform:scale(.96)}
+/* the theme button: one icon for each of the three choices, all drawn in currentColor so they read in both themes */
+.themeBtn{display:flex;align-items:center;justify-content:center;padding:0}
+.themeBtn svg{width:19px;height:19px;display:none}
+.themeBtn[data-choice=auto] .ico-auto,.themeBtn[data-choice=light] .ico-light,.themeBtn[data-choice=dark] .ico-dark{display:block}
 .mTitle{flex:1;text-align:center;min-width:0}
 .mLabel{font-size:13px;color:var(--muted);letter-spacing:.02em}
 .mTotal{font-size:24px;font-weight:700;letter-spacing:-.02em}
@@ -151,10 +160,13 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .budPace.bad{background:rgba(180,35,24,.07);border-color:rgba(180,35,24,.2)}
 .budPace.bad b{color:#b42318}
 @media (prefers-color-scheme:dark){
-  .budPace{background:rgba(45,212,191,.10);border-color:rgba(45,212,191,.24)}
-  .budPace.bad{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.3)}
-  .budPace.bad b{color:#fca5a5}
+  :root:not([data-theme=light]) .budPace{background:rgba(45,212,191,.10);border-color:rgba(45,212,191,.24)}
+  :root:not([data-theme=light]) .budPace.bad{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.3)}
+  :root:not([data-theme=light]) .budPace.bad b{color:#fca5a5}
 }
+[data-theme=dark] .budPace{background:rgba(45,212,191,.10);border-color:rgba(45,212,191,.24)}
+[data-theme=dark] .budPace.bad{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.3)}
+[data-theme=dark] .budPace.bad b{color:#fca5a5}
 .budVal{flex:1;min-width:0;line-height:1.35}
 .budOf{color:var(--muted)}
 .nw{white-space:nowrap}
@@ -165,10 +177,13 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .budPill.close{background:rgba(180,120,0,.14);color:#8a5a00}
 .budPill.over{background:rgba(180,35,24,.12);color:#b42318}
 @media (prefers-color-scheme:dark){
-  .budPill.within{background:rgba(45,212,191,.16);color:#5eead4}
-  .budPill.close{background:rgba(250,204,21,.18);color:#fbbf24}
-  .budPill.over{background:rgba(248,113,113,.18);color:#fca5a5}
+  :root:not([data-theme=light]) .budPill.within{background:rgba(45,212,191,.16);color:#5eead4}
+  :root:not([data-theme=light]) .budPill.close{background:rgba(250,204,21,.18);color:#fbbf24}
+  :root:not([data-theme=light]) .budPill.over{background:rgba(248,113,113,.18);color:#fca5a5}
 }
+[data-theme=dark] .budPill.within{background:rgba(45,212,191,.16);color:#5eead4}
+[data-theme=dark] .budPill.close{background:rgba(250,204,21,.18);color:#fbbf24}
+[data-theme=dark] .budPill.over{background:rgba(248,113,113,.18);color:#fca5a5}
 [dir=rtl] .budLabel{text-align:start}
 .rowBtns{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
 .rowBtns .linkbtn{padding:6px 2px;white-space:nowrap}
@@ -299,7 +314,12 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 .planTag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;margin-inline-start:4px;vertical-align:middle}
 .planTag.rec{background:rgba(15,118,110,.12);color:#0f766e}
 .planTag.typed{background:rgba(180,120,0,.14);color:#8a5a00}
-@media (prefers-color-scheme:dark){.planTag.rec{background:rgba(45,212,191,.16);color:#5eead4}.planTag.typed{background:rgba(250,204,21,.18);color:#fbbf24}}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]) .planTag.rec{background:rgba(45,212,191,.16);color:#5eead4}
+  :root:not([data-theme=light]) .planTag.typed{background:rgba(250,204,21,.18);color:#fbbf24}
+}
+[data-theme=dark] .planTag.rec{background:rgba(45,212,191,.16);color:#5eead4}
+[data-theme=dark] .planTag.typed{background:rgba(250,204,21,.18);color:#fbbf24}
 .planLedger{align-items:center;display:flex;justify-content:space-between;gap:10px}
 .planLedger span{font-size:13.5px}
 .planLedger b{white-space:nowrap}

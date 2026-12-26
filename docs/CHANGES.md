@@ -1,5 +1,30 @@
 # Changes
 
+## v133 - Dark, Light, or Follow the phone (26 Dec 2026)
+
+He asked at 10:40pm where dark and light are set, then: "A button changing themes". The app had no theme control
+at all - it followed the phone through `@media (prefers-color-scheme:dark)` and nothing else.
+
+**What he gets.** A sun / moon / half-circle button in the header beside the month arrows, and a Theme card at the
+top of Settings with three chips (Follow the phone, Light, Dark) and a line under them saying which one is on. One
+tap on the header button cycles Follow the phone -> Dark -> Light -> Follow the phone. The Settings card sets any of
+the three directly. Follow the phone is the default and is exactly today's behaviour.
+
+**How it is stored.** `localStorage.m_theme` only, per device. Never Firestore: this is how this phone should look,
+not his data. A three-line inline script in `<head>`, before the stylesheet, sets `data-theme` on `<html>` so the
+first paint is already the right theme and nothing flashes. "Follow the phone" leaves the attribute off, so the
+existing media query keeps following the phone live - including when it flips at sunset, with no reload.
+
+**Colours untouched.** The dark values are the same strings they were: each `@media (prefers-color-scheme:dark)`
+block is now gated with `:not([data-theme=light])` and paired with an identical `[data-theme=dark]` block (and, for
+the palette itself, `:root[data-theme=dark]`). The light values are unchanged. Nothing was restyled.
+
+Where: `index.html` (head script, header button), `css/app.css` (the four dark blocks, `.themeBtn`), `js/ui.js`
+(themeChoice / themeEffective / themeLabel / applyTheme / setTheme, the Settings chip handler, exported on
+`window.UI`), `js/main.js` (the cycle and the live media-query listener), `js/pages.js` (the Settings card),
+`js/i18n.js` (theme, themeAuto, themeLight, themeDark, themeNow in en + ar). Undo: revert this commit - the stored
+`m_theme` key is simply ignored by the previous build.
+
 ## v131 - v132 - the daily card breathes: what he acts on stays, the rest folds away (26 Dec 2026)
 
 His words: "too much in 1 card anything not crucial make it collabsable". The card had grown to nine

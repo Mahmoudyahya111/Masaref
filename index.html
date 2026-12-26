@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="en" dir="ltr">
 <head>
-<script>window.APP_BUILD="v132";</script>
+<script>window.APP_BUILD="v133";</script>
+<script>/* the theme is a device preference: set before the first paint so the screen never flashes the other one */
+(function(){try{var v=localStorage.getItem("m_theme");if(v==="dark"||v==="light")document.documentElement.setAttribute("data-theme",v);}catch(e){}})();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#0f766e">
@@ -12,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?b=v132">
+<link rel="stylesheet" href="css/app.css?b=v133">
 <title>Masareef — مصاريف</title>
 </head>
 <body>
@@ -24,6 +26,11 @@
       <div id="monthTotal" class="mTotal">EGP 0</div>
     </div>
     <button class="navBtn" id="nextM" aria-label="next month">›</button>
+    <button class="navBtn themeBtn" id="themeBtn" data-choice="auto" aria-label="theme" title="theme">
+      <svg class="ico-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="7.6"/><path d="M12 4.4a7.6 7.6 0 0 1 0 15.2z" fill="currentColor" stroke="none"/></svg>
+      <svg class="ico-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+      <svg class="ico-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.3A8.6 8.6 0 0 1 9.7 3.5a8.6 8.6 0 1 0 10.8 10.8z"/></svg>
+    </button>
   </header>
 
   <main id="view" class="view"></main>
@@ -51,18 +58,18 @@
 <div id="viewer" class="viewer hidden"></div>
 <div id="printRoot"></div>
 
-<script src="js/i18n.js?b=v132"></script>
-<script src="js/db.js?b=v132"></script>
-<script src="js/firebase-config.js?b=v132"></script>
-<script src="js/sync.js?b=v132"></script>
-<script src="js/parse.js?b=v132"></script>
-<script src="js/insights.js?b=v132"></script>
-<script src="js/importer.js?b=v132"></script>
-<script src="js/statement.js?b=v132"></script>
-<script src="js/planner.js?b=v132"></script>
-<script src="js/report.js?b=v132"></script>
-<script src="js/ui.js?b=v132"></script>
-<script src="js/pages.js?b=v132"></script>
-<script src="js/main.js?b=v132"></script>
+<script src="js/i18n.js?b=v133"></script>
+<script src="js/db.js?b=v133"></script>
+<script src="js/firebase-config.js?b=v133"></script>
+<script src="js/sync.js?b=v133"></script>
+<script src="js/parse.js?b=v133"></script>
+<script src="js/insights.js?b=v133"></script>
+<script src="js/importer.js?b=v133"></script>
+<script src="js/statement.js?b=v133"></script>
+<script src="js/planner.js?b=v133"></script>
+<script src="js/report.js?b=v133"></script>
+<script src="js/ui.js?b=v133"></script>
+<script src="js/pages.js?b=v133"></script>
+<script src="js/main.js?b=v133"></script>
 </body>
 </html>

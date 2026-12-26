@@ -32,6 +32,20 @@
       window.UI.render();
     });
 
+    // the theme button cycles Follow the phone -> Dark -> Light, and the phone's own flip is followed live in Follow
+    window.UI.applyTheme();
+    const tb = $('#themeBtn');
+    if (tb) tb.addEventListener('click', () => {
+      const order = ['auto', 'dark', 'light'];
+      const cur = window.UI.themeChoice();
+      window.UI.setTheme(order[(order.indexOf(cur) + 1) % order.length]);
+    });
+    try {
+      window.matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => {
+        if (window.UI.themeChoice() === 'auto') window.UI.applyTheme();
+      });
+    } catch (e) {}
+
     // install prompt (Android Chrome / desktop)
     window.addEventListener('beforeinstallprompt', e => {
       e.preventDefault();

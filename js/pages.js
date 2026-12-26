@@ -276,6 +276,13 @@
       '<button class="btn ghost sm" id="saveSet">' + t('save') + '</button>' +
       '<div class="progress" style="text-align:start;margin-top:8px;font-size:11.5px">Build ' + (window.APP_BUILD || '—') + '</div></div>';
 
+    const thc = window.UI.themeChoice ? window.UI.themeChoice() : 'auto';
+    html += '<div class="card"><h3>' + t('theme') + '</h3><div class="chips">' +
+      [['auto', 'themeAuto'], ['light', 'themeLight'], ['dark', 'themeDark']].map(p =>
+        '<button class="chip' + (thc === p[0] ? ' on' : '') + '" data-theme-choice="' + p[0] + '">' + t(p[1]) + '</button>').join('') +
+      '</div><div class="progress" style="text-align:start;margin-top:6px" id="themeNowLine">' +
+      t('themeNow').replace('{x}', t(thc === 'dark' ? 'themeDark' : thc === 'light' ? 'themeLight' : 'themeAuto')) + '</div></div>';
+
     html += '<div class="card"><h3>' + t('accounts') + '</h3>';
     for (const a of st.accounts) {
       const typeLbl = t('type' + (a.type || 'other').charAt(0).toUpperCase() + (a.type || 'other').slice(1));
