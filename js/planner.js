@@ -297,8 +297,8 @@
     return row(t('plSaveNow'),
         '<b class="nw ' + (save >= 0 ? 'down' : 'up') + '">' + sign + money(Math.abs(save)) + '</b>' +
         ' <span class="budOf">' + t('plSavedPct') + ' ' + money(r.income) + '</span>') +
-      '<div class="accNote">' + t('plRatePre') + ' ' + money(r.varSpent) + ' ' + t('plInWord') + ' ' + r.elapsed + ' ' +
-        t('plDaysWord') + ' = ' + money(r.rate) + ' ' + t('plPerDayIs') +
+      '<div class="accNote">' + t('plPaceRateLead') + ' ' + money(r.rate) + ' ' + t('plPerDayIs') + ' (' + money(r.varSpent) + ' ' +
+        t('plInWord') + ' ' + r.elapsed + ' ' + t('plDaysWord') + ')' +
         (r.isNow && r.daysLeft > 0 ? ' · ' + r.daysLeft + ' ' + t('plDaysWord') + ' ' + t('plRestLine') + ' → ' + t('plProjected') + ' ' + money(r.projected) : '') +
         (r.unpaidFixed > 0 && r.savings !== null ? ' · ' + t('plBeforeUnpaid') + ' ' + money(r.savings) : '') +
         (r.unpaidFixed > 0 ? ' · ' + t('plMinusUnpaid') + ' ' + money(r.unpaidFixed) : '') +
