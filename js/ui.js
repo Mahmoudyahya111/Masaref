@@ -162,13 +162,24 @@
        and the daily charge comes from what is left after that division). */
     const inPeriod = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && !mid.has(e.id));
     const spentAll = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today).reduce((a, e) => a + (Number(e.amount) || 0), 0);
-    const spent = inPeriod.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const total = sp.daily * sp.days;
-    const left = total - spent;
     const elapsed = Math.min(sp.days, Math.max(0, ddiff(sp.start, today) + 1));
     const notStarted = today < sp.start;
     const ended = today > sp.end;
     const daysLeft = Math.max(0, sp.days - elapsed);
+    /* ONE denominator for a one-time payment: the period he set. The amount is divided over the period's days
+       (1,000 over 39 days = 25.64 a day), the elapsed share of that is the spending so far, and the share still
+       to come comes off what is left before the daily figure is divided by the days remaining - so the daily
+       figure falls by exactly that one per-day number, and no other. */
+    const onceAll = outs.filter(e => e.once && !mid.has(e.id) && e.date >= sp.start && e.date <= sp.end && e.date <= today);
+    const onceSpent = onceAll.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const dailySpread = sp.days > 0 ? onceSpent / sp.days : 0;
+    const onceElapsed = dailySpread * Math.max(0, elapsed);
+    const onceToCome = Math.max(0, onceSpent - onceElapsed);
+    const plainSum = (a, b) => outs.filter(e => !e.once && !mid.has(e.id) && e.date >= a && e.date <= b)
+      .reduce((x, e) => x + (Number(e.amount) || 0), 0);
+    const spent = plainSum(sp.start, today) + onceElapsed;
+    const left = total - spent - onceToCome;
 
     /* what a payment is called when he wrote no comment: its category, never an empty gap */
     function entryLabel(e) {
@@ -267,8 +278,10 @@
     }
     const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
     const nw = v => '<span class="nw">' + v + '</span>';
-    /* the same basis as the spent row, so the today and week rows cannot disagree with it */
-    const sumIn = (from, to) => outs.filter(e => e.date >= from && e.date <= to && !mid.has(e.id)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    /* the same basis as the spent row: a window carries its own days' share of a one-time payment, so the
+       today and week rows cannot disagree with it and the day of purchase is not charged with the whole amount */
+    const daysIn = (a, b) => Math.max(0, ddiff(a, b) + 1);
+    const sumIn = (from, to) => plainSum(from, to) + dailySpread * daysIn(from, to);
 
     // today, clipped to the budget window
     const todayCounted = today >= sp.start && today <= sp.end;
@@ -277,10 +290,6 @@
     // today's bar: the daily amount plus whatever earlier days left unspent, less any overspend
     const daysBefore = todayCounted ? Math.max(0, ddiff(sp.start, today)) : 0;
     const spentBefore = daysBefore > 0 ? sumIn(sp.start, dadd(today, -1)) : 0;
-    /* a one-time payment is spread over the whole period and added to every day's allowance: the day he bought
-       it is not punished, and the money is still counted once in the period total. */
-    const onceSpent = outs.filter(e => e.once && e.date >= sp.start && e.date <= sp.end).reduce((a, e) => a + (Number(e.amount) || 0), 0);
-    const dailySpread = sp.days > 0 ? onceSpent / sp.days : 0;      // for the note only: it is already inside `left`
     /* ONE daily figure, and it is the one he can actually spend: what is left of the period divided by the
        days left in it. The plan's own rate (sp.daily) stays where it belongs - in the pill that says whether he
        is ahead of or behind the plan - so the big number and the pace line can never disagree again. */
@@ -318,6 +327,8 @@
     return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(dayAllow) + '</h3>' +
       (dailySpread > 0 ? '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' +
         t('plSpreadNote').replace('{x}', money(onceSpent)).replace('{d}', sp.days).replace('{y}', money(dailySpread)) + '</div>' : '') +
+      (onceSpent > 0 && overPlan > 0 && (spent - onceElapsed) <= sp.daily * Math.max(1, elapsed)
+        ? '<div class="accNote">' + t('plOnceTipped').replace('{x}', money(onceElapsed)) + '</div>' : '') +
       '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' + t('derivedHint') + '</div>' +
       '<div class="progress" style="text-align:start;margin-bottom:4px;font-size:12.5px">' +
         t('countingFrom') + ' ' + bfmt(sp.start) + ' → ' + bfmt(sp.end) + ' · ' + sp.days + ' ' + t('daysWord') + '</div>' +
