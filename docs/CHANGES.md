@@ -1,5 +1,30 @@
 # Changes
 
+## v105 - the week is a slice of his period, not the calendar week (26 Dec 2026)
+
+**What was still wrong after v104:** the row said "This week" but meant the calendar week (Saturday to
+Friday) clipped to the period. His period starts on 20 Dec, so on Saturday 26 Dec the calendar week had just
+begun: the row read "EGP 0" while the period above it read 3,047 of spending in the same seven days. Both
+numbers were true of different windows, which is exactly the kind of contradiction that makes a card
+untrustworthy.
+
+**Now:** the week he is in is counted from the period's own start - the 7-day block of the period that
+contains today - and the row carries its dates: "This week (20 Dec → 26 Dec)". A period of a week or less
+still drops the row, because it would only repeat the spent row above.
+
+**The allowance on it:** the daily figure times the week's own days, never more than the period has left,
+with a sentence when the cap bites; the carry-over stays a today-only figure and is named as such rather than
+folded in. Spending on the row uses the same basis as the spent row above, so the two can never disagree.
+
+**Checked on his shape:** 20 Dec - 26 Dec, 4,632 spent against 4,702.53 allowed (671.79 x 7), 70.53 left in
+the week; 4,702.53 x 4.57 weeks = 21,161 against 21,567.81 actually left, so the week and the period agree
+instead of contradicting each other.
+
+**Where:** `js/ui.js` (`budgetBlock()`), build v105.
+
+**Undo:** restore the calendar-week block (`const back = (d.getDay() + 1) % 7;` ...) and the plain
+`t('thisWeek')` label.
+
 ## v104 - the week row is seven days of the daily figure, and the two rows above it agree with it (26 Dec 2026)
 
 His words: "The weekly spending does not look right as total i have around 23k so if i spend 10k will be over

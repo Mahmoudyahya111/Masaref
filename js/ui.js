@@ -277,18 +277,17 @@
     const perDayToRecover = daysLeft > 0 ? Math.max(0, (total - spent) / daysLeft) : 0;
     const availableToday = overPlan > 0 ? 0 : Math.max(0, Math.min(dayAllow + carry, Math.max(0, total - spentBefore)));
 
-    // this week = the current calendar week intersected with the budget window
-    const d = new Date(today + 'T12:00:00');
-    const back = (d.getDay() + 1) % 7;                 // week starts Saturday
-    const wsStr = dfmt(new Date(d.getFullYear(), d.getMonth(), d.getDate() - back));
-    const weStr = dadd(wsStr, 6);
-    const wFrom = wsStr > sp.start ? wsStr : sp.start;
-    const wTo = weStr < sp.end ? weStr : sp.end;
-    const weekInWindow = wFrom <= wTo;
-    /* the week's own days, the plan's own rate over them, and never more than the period has left.
-       The figure is dayAllow x days by construction, so it cannot tell a story the daily figure above
-       does not: the carry-over is a today-only figure and is named as such rather than folded in here. */
+    /* the week he is in, counted from the period's own start rather than the calendar: his period begins on a
+       date he picks, so a Saturday-to-Friday window split it into a half week and made a week with 3,047 of
+       spending in it read "EGP 0". The week is now a slice of his period, and it carries its dates. */
+    const wIndex = Math.max(0, Math.floor(ddiff(sp.start, today) / 7));
+    const wFrom = dadd(sp.start, wIndex * 7);
+    const wTo0 = dadd(wFrom, 6);
+    const wTo = wTo0 < sp.end ? wTo0 : sp.end;
+    const weekInWindow = !notStarted && !ended && wFrom <= wTo;
     const wDays = weekInWindow ? ddiff(wFrom, wTo) + 1 : 0;
+    /* dayAllow x the week's own days, never more than the period has left - so the row can never promise
+       money the period does not have, and the daily figure above it always explains it */
     const wPlan = dayAllow * wDays;
     const wAllow = Math.min(wPlan, Math.max(0, left));
     const wCapped = wPlan - wAllow > 0.5;
@@ -296,8 +295,9 @@
     /* the same basis as the "Spent in the period" row above, so the two rows can never disagree */
     const sumAll = (from, to) => outs.filter(e => e.date >= from && e.date <= to).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const wSpent = weekInWindow ? sumAll(wFrom, wEndDay) : 0;
-    /* if the week window is the whole elapsed period, the row would only repeat the spent row above it */
-    const weekIsWhole = weekInWindow && wFrom <= sp.start && wTo >= (today < sp.end ? today : sp.end);
+    /* a period of a week or less has no week inside it: the row would only repeat the spent row above */
+    const weekIsWhole = weekInWindow && wDays >= sp.days;
+    const weekLabel = t('thisWeek') + ' (' + bfmt(wFrom) + ' → ' + bfmt(wTo) + ')';
 
     return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(dayAllow) + '</h3>' +
       (dailySpread > 0 ? '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' +
@@ -320,7 +320,7 @@
                 : nw(money(tSpentToday)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(availableToday) + '</span> · ' +
                   nw(tSpentToday > availableToday ? t('overToday') + ' ' + money(tSpentToday - availableToday) : money(availableToday - tSpentToday) + ' ' + t('leftWord'))))) +
         todayBar() +
-      (weekIsWhole ? '' : row(t('thisWeek'), !weekInWindow
+      (weekIsWhole ? '' : row(weekLabel, !weekInWindow
         ? '<span class="budEmpty">' + t('nothingCounted') + '</span>'
         : nw(money(wSpent)) + ' <span class="budOf">' + t('ofWord') + ' ' + money(wAllow) + '</span> · ' +
           nw(wAllow - wSpent >= 0 ? money(wAllow - wSpent) + ' ' + t('leftWord') : t('overToday') + ' ' + money(wSpent - wAllow)))) +
