@@ -268,14 +268,18 @@
     /* a one-time payment is spread over the whole period and added to every day's allowance: the day he bought
        it is not punished, and the money is still counted once in the period total. */
     const onceSpent = outs.filter(e => e.once && e.date >= sp.start && e.date <= sp.end).reduce((a, e) => a + (Number(e.amount) || 0), 0);
-    const dailySpread = sp.days > 0 ? onceSpent / sp.days : 0;
-    const dayAllow = sp.daily + dailySpread;
+    const dailySpread = sp.days > 0 ? onceSpent / sp.days : 0;      // for the note only: it is already inside `left`
+    /* ONE daily figure, and it is the one he can actually spend: what is left of the period divided by the
+       days left in it. The plan's own rate (sp.daily) stays where it belongs - in the pill that says whether he
+       is ahead of or behind the plan - so the big number and the pace line can never disagree again. */
+    const dayAllow = (!ended && daysLeft > 0) ? Math.max(0, left) / daysLeft : sp.daily;
     const carry = daysBefore * dayAllow - spentBefore;
     /* when he is already over the period's plan, a per-day allowance of zero with a huge deduction under it
        is not something a person can act on. Say the fact instead: how far over, and what a day costs from here. */
-    const overPlan = Math.max(0, spent - dayAllow * Math.max(1, elapsed));
+    /* "over the plan" is measured against the plan's own rate, which is what the pill compares */
+    const overPlan = Math.max(0, spent - sp.daily * Math.max(1, elapsed));
     const perDayToRecover = daysLeft > 0 ? Math.max(0, (total - spent) / daysLeft) : 0;
-    const availableToday = overPlan > 0 ? 0 : Math.max(0, Math.min(dayAllow + carry, Math.max(0, total - spentBefore)));
+    const availableToday = Math.max(0, Math.min(dayAllow + carry, Math.max(0, left)));
 
     /* the week he is in, counted from the period's own start rather than the calendar: his period begins on a
        date he picks, so a Saturday-to-Friday window split it into a half week and made a week with 3,047 of
