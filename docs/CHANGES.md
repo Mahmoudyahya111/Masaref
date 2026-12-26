@@ -1,5 +1,29 @@
 # Changes
 
+## v131 - v132 - the daily card breathes: what he acts on stays, the rest folds away (26 Dec 2026)
+
+His words: "too much in 1 card anything not crucial make it collabsable". The card had grown to nine
+paragraphs of explanation around four figures.
+
+**What stays visible (no tap):** the header DAILY BUDGET and its amount, Period total, Spent in the period
+with what is left and days left, the one pace sentence ("You can spend EGP x a day for the remaining n days"),
+and the Today row with its bar and today's figure. Nothing else.
+
+**What folds, closed by default, one line each:** "How this is worked out" (the you-set-the-daily-amount
+sentence, the one-time share note, the derived hint, Counting from start → end · days), "What is in these
+figures · n" (the entry count, commitments already paid, the one-time line and its openable list, the rhythm
+note, today's one-time share, the sum check), "This week", and "Expected saving this period" (the saving, the
+"What a day has been costing you" paragraph and its projection).
+
+No figure was removed, added or recomputed: every number on the card is the same number it was in v130, and
+each one is now one tap away. Where: `js/ui.js` `budgetBlock()` (the `fold()` helper), `.budFold`/`.budFoldBody`
+in `css/app.css`, `budFoldHow` / `budFoldWhat` / `budFoldSave` / `budFoldWeek` in `js/i18n.js` (en + ar).
+
+**v132 - the state holds.** The outer folds remembered being opened across a re-render (a `foldState` map
+written on every `toggle`), but the nested one-time list was built without reading it, so it snapped shut on
+the next render while its parent stayed open. It now reads `foldState.once` like the others, so every
+disclosure on the card stays exactly as he left it. Undo: revert this commit.
+
 ## v128 - v130 - the one-time line never vanishes, and Today stops punishing him for history (26 Dec 2026)
 
 **v128.** The one-time line was absent whenever its set was empty, which read as a missing feature. It now
