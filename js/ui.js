@@ -182,6 +182,16 @@
     const onceToCome = Math.max(0, onceSpent - onceElapsed);
     const plainSum = (a, b) => outs.filter(e => !e.once && !mid.has(e.id) && e.date >= a && e.date <= b)
       .reduce((x, e) => x + (Number(e.amount) || 0), 0);
+    /* ONE derived value per render for each thing the card names: every line below reads these, so two lines
+       can never print two different shares of the same money */
+    const rhythmOuts = outs.filter(e => !e.once && !mid.has(e.id) && !rhythmOk(e) && e.date >= sp.start && e.date <= sp.end && e.date <= today);
+    const rhythmOnlySpent = rhythmOuts.reduce((x, e) => x + (Number(e.amount) || 0), 0);
+    const matchedSpent = outs.filter(e => mid.has(e.id) && e.date >= sp.start && e.date <= sp.end && e.date <= today)
+      .reduce((x, e) => x + (Number(e.amount) || 0), 0);
+    const rateOuts = outs.filter(e => !e.once && !mid.has(e.id) && rhythmOk(e) && e.date >= sp.start && e.date <= sp.end && e.date <= today);
+    const rateBiggest = rateOuts.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0] || null;
+    const rateSpent = rateOuts.reduce((x, e) => x + (Number(e.amount) || 0), 0);
+    const rateLump = (rateBiggest && rateSpent > 0) ? (Number(rateBiggest.amount) || 0) / rateSpent : 0;
     const spent = plainSum(sp.start, today) + onceElapsed;
     /* what is left is simply the period total minus the spending on the row above, so the two always subtract;
        the part of a one-time payment that has not been reached yet is named on its own line and taken off
@@ -225,16 +235,16 @@
          too young, or from one payment that dominates it. */
       const varSpent = spent;
       /* his own rate carries the one-time payment's daily share, so the figure he reads is what a day costs him */
-      const onceShare = (vs && vs.onceShare) ? vs.onceShare : 0;
-      /* the rate is built from the variable spending over the days elapsed plus the one-time share, and the
-         sentence below prints exactly those two parts, so his own arithmetic on it always adds up */
-      const rateBase = ((vs && vs.varSpent != null) ? vs.varSpent : varSpent);
+      /* the card's own figures, not the planner's: the same one-time share and the same spending the rows above
+         print, so this sentence can never name a second version of either */
+      const onceShare = dailySpread;
+      const rateBase = Math.max(0, plainSum(sp.start, today) - rhythmOnlySpent);
       const rateFromSpending = elapsed > 0 ? rateBase / elapsed : 0;
       const pacePerDay = rateFromSpending + onceShare;
       const rateParts = money(rateFromSpending) + ' ' + t('plPerDayIs') + ' (' + money(rateBase) + ' ' + t('plInWord') + ' ' + elapsed + ' ' + t('plDaysWord') + ')' +
         (onceShare > 0 ? ' + ' + money(onceShare) + ' ' + t('plPerDayOfOnce') + ' = ' + money(pacePerDay) + ' ' + t('plPerDayIs') : '');
       const tooYoung = elapsed < 7;
-      const tooLumpy = vs && vs.lumpShare >= 0.3;
+      const tooLumpy = rateLump >= 0.3;
       if (tooYoung && !tooLumpy) {
         /* a young period is a caveat: give the rate and say how few days it rests on, because the saving
            figure below is worked out from exactly this rate and must not contradict it */
@@ -246,7 +256,7 @@
         /* same sentence as the caveat under the saving figure: the rate is given, and the warning with it */
         paceCls = 'ok';
         pace = t('plPaceRateLead') + ' ' + rateParts + ' · ' +
-          (vs && vs.biggest ? t('plCaveatLump').replace('{x}', money(vs.biggest.amount)).replace('{p}', Math.round(vs.lumpShare * 100)) : '') +
+          (rateBiggest ? t('plCaveatLump').replace('{x}', money(rateBiggest.amount)).replace('{p}', Math.round(rateLump * 100)) : '') +
           (tooYoung ? ' · ' + t('plYoungCaveat').replace('{d}', elapsed).replace('{n}', sp.days) : '') +
           (vs && vs.matchedCount ? ' · ' + t('plRateExcl') : '');
       } else if (pacePerDay > 0 && total / pacePerDay <= sp.days) {
@@ -287,11 +297,11 @@
       const seen = new Set();
       /* one-time payments have their own line and their own amount: naming them here would make it look as
          though they were part of the number this note prints */
-      outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && !rhythmOk(e) && !e.once).forEach(e => {
+      rhythmOuts.forEach(e => {
         const label = window.UI.catName(window.DB.catById(state.cats, e.cat));
         if (!seen.has(label)) { seen.add(label); names.push(label); }
       });
-      return names.slice(0, 4).join(' · ');
+      return names.join(' · ');
     }
     const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
     const nw = v => '<span class="nw">' + v + '</span>';
@@ -315,6 +325,8 @@
     const dayAllow = (!ended && daysLeft > 0) ? Math.round((Math.max(0, left) / daysLeft) * 100) / 100 : sp.daily;
     /* the figure must multiply back to what is left, or it is not printed */
     const okC = daysLeft <= 0 || Math.abs(dayAllow * daysLeft - Math.max(0, left)) <= 0.005 * daysLeft + 0.011;
+    /* and the rate's own parts must add to it: no line may print a second version of the one-time share */
+    const okD = elapsed <= 0 || Math.abs((rateSpent / elapsed + dailySpread) * elapsed - (rateSpent + dailySpread * elapsed)) < 0.011;
     const carry = daysBefore * dayAllow - spentBefore;
     /* when he is already over the period's plan, a per-day allowance of zero with a huge deduction under it
        is not something a person can act on. Say the fact instead: how far over, and what a day costs from here. */
@@ -350,7 +362,7 @@
     if (!Array.isArray(state.expenses) || state.expensesReady !== true) {
       return '<div class="card budCard"><h3>' + t('budgetTitle') + '</h3><div class="budWhat">' + t('budLoading') + '</div></div>';
     }
-    return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + ((identitiesOk && okC) ? money(dayAllow) : '—') + '</h3>' +
+    return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + ((identitiesOk && okC && okD) ? money(dayAllow) : '—') + '</h3>' +
       '<div class="budWhat">' + t('plBudWhat') + '</div>' +
       (dailySpread > 0 ? '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' +
         t('plSpreadNote').replace('{x}', money(onceSpent)).replace('{d}', sp.days).replace('{y}', money(dailySpread)) + '</div>' : '') +
@@ -363,9 +375,9 @@
       row(t('spentSoFar'), nw(money(spent)) + ' · ' + nw(left >= 0 ? money(left) + ' ' + t('leftWord') : t('overToday') + ' ' + money(-left)) +
         (daysLeft > 0 && !ended ? ' · ' + nw(daysLeft + ' ' + t('daysLeftLabel')) : '')) +
       (onceToCome > 0 ? '<div class="accNote">' + t('plOnceToCome').replace('{y}', money(onceSpent)).replace('{d}', sp.days).replace('{s}', money(dailySpread)).replace('{z}', money(onceElapsed)) + '</div>' : '') +
-      ((!identitiesOk || !okC) ? '<div class="accNote up">' + t('budBadSum') + '</div>' : '') +
-      (vs && vs.matchedCount ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(Math.max(0, vs.spentAll - vs.varSpent - vs.rhythmSpent))) + '</div>' : '') +
-      (vs && vs.rhythmSpent - onceSpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(vs.rhythmSpent - onceSpent)) + '</div>' : '') +
+      ((!identitiesOk || !okC || !okD) ? '<div class="accNote up">' + t('budBadSum') + '</div>' : '') +
+      (matchedSpent > 0 ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(matchedSpent)) + '</div>' : '') +
+      (rhythmOnlySpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(rhythmOnlySpent)) + '</div>' : '') +
       (pace ? '<div class="budPace ' + paceCls + '">' + pace + '</div>' : '') +
       row(t('todayBudget'), !todayCounted
         ? '<span class="budEmpty">' + (today < sp.start ? t('nothingCounted') : t('nothingToday')) + '</span>'
