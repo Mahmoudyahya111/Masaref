@@ -272,7 +272,7 @@
     /* ONE daily figure, and it is the one he can actually spend: what is left of the period divided by the
        days left in it. The plan's own rate (sp.daily) stays where it belongs - in the pill that says whether he
        is ahead of or behind the plan - so the big number and the pace line can never disagree again. */
-    const dayAllow = (!ended && daysLeft > 0) ? Math.max(0, left) / daysLeft : sp.daily;
+    const dayAllow = (!ended && daysLeft > 0) ? Math.round((Math.max(0, left) / daysLeft) * 100) / 100 : sp.daily;
     const carry = daysBefore * dayAllow - spentBefore;
     /* when he is already over the period's plan, a per-day allowance of zero with a huge deduction under it
        is not something a person can act on. Say the fact instead: how far over, and what a day costs from here. */
