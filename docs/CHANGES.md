@@ -1,5 +1,40 @@
 # Changes
 
+## v117 - v120 - one denominator, a rate that adds up, and two daily numbers that say what they answer (26 Dec 2026)
+
+Follow-on from v114-v116, from his own card and two decisions.
+
+**v117 - one denominator for the one-time payment.** It is divided over the period's days (1,000 over 39 days
+= 25.64 a day). That single share is what the rate carries, and the spending so far carries the elapsed part of
+it (8 days = 205.13), never the whole payment. The unelapsed part comes off what is left before the daily
+figure is divided by the days remaining. `js/ui.js` (`budgetBlock`): `plainSum`/`sumIn` carry a window's own
+share, `spent = plain + elapsed share`, `left = total - spent - the share still to come`. The plan pill carries
+a note when a one-time payment is what tipped him behind it.
+
+**v118 / v119 - the rate sentence adds up.** It printed the card's spending total beside a rate computed from
+the variable spending: two different sums in one sentence, which is why his line read 1,194.73 next to 3,083.
+It now prints the two parts and their total: "EGP 579 a day (EGP 4,632 in 8 days) + EGP 309.36 a day of
+one-time payments = EGP 888.36 a day". Same in the saving card and the daily card.
+
+**v120 - two daily numbers, each labelled with its question.** The allowance is what he actually has over the
+days he actually has ("What you can spend today, and every day left in the period"); his own rate is what a
+day has been costing him, with one-time money spread over the period ("What a day has been costing you"). The
+arithmetic was not forced together: the allowance divides by the days remaining because that is the money he
+has, and the rate divides the payment over the period because that is what a day costs him.
+
+**Worked example, pressed at 390** (period 19 Dec - 27 Jan, 40 days, 8 elapsed, 32 left, total 26,200, income
+56,731, one 12,374.40 one-time payment recorded): spent 7,106.88 (4,632 + 8-day share 2,474.88), 9,193.60
+left, daily budget 287.30, today 309.36, week 309.36 of 2,011.10, rate 888.36 (579 + 309.36), projected
+35,934.40, saving 19,876.60, and the pill note "The one-time payment share so far is EGP 2,474.88: without it
+you would be ahead of the plan."
+
+**Read-only:** nothing of his is read differently, written, re-dated or deleted.
+
+**Undo:** restore `const inPeriod = outs.filter(... && varOnly(e))` and `sumIn` with `varOnly`, drop the
+`onceElapsed`/`onceToCome` block, and in `js/planner.js` restore `const rate = elapsed > 0 ? varSpent /
+elapsed : 0;` with `const projected = canProject ? spent + rate * daysLeft : spent;`. The v120 label is
+`t('plBudWhat')` and can be dropped on its own.
+
 ## v114 / v115 / v116 - a one-time payment is spread over the period, in the rate and in what is left (26 Dec 2026)
 
 His words, spoken 5:46 and 5:47: "if I spend 1,000 and I put it as a one-time payment, it divides the 1,000 on
