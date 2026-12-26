@@ -111,6 +111,10 @@
 
   async function load() {
     state.expenses = await window.DB.allExpenses();
+    /* the one snapshot every card reads. It is marked ready only once the whole read has landed, and the
+       budget card refuses to print figures until it is - a card built from a half-read store is how three
+       different numbers ended up on one screen. */
+    state.expensesReady = Array.isArray(state.expenses);
     state.cats = await window.DB.categories();
     state.accounts = await window.DB.accounts();
     state.currency = (await window.DB.get('currency', 'EGP')) || 'EGP';
@@ -338,7 +342,7 @@
 
     /* nothing on this card may render from a partial set of his entries: if the snapshot is not in hand, the
        card says it is loading instead of printing figures */
-    if (!Array.isArray(state.expenses)) {
+    if (!Array.isArray(state.expenses) || state.expensesReady !== true) {
       return '<div class="card budCard"><h3>' + t('budgetTitle') + '</h3><div class="budWhat">' + t('budLoading') + '</div></div>';
     }
     return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + (identitiesOk ? money(dayAllow) : '—') + '</h3>' +
