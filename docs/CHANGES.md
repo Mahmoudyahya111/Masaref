@@ -1,5 +1,35 @@
 # Changes
 
+## v128 - v130 - the one-time line never vanishes, and Today stops punishing him for history (26 Dec 2026)
+
+**v128.** The one-time line was absent whenever its set was empty, which read as a missing feature. It now
+always prints something: the count and total and the openable list when there is one-time money; "Every
+one-time payment in this period is also a commitment payment: {x} in {n} entries, counted once above and not
+here" when the set is empty only because a commitment absorbed it; and "No one-time payments in this period."
+when there are none at all.
+
+**v129 - the Today row.** Its allowance was `dayAllow + carry`, where `carry = daysBefore x dayAllow -
+spentBefore`. With the daily figure now being what is left over the days left, every unspent or overspent pound
+is already inside it, so banking the elapsed days on top counted history twice: his carry was about -2,900
+against a 597.24 allowance, and today's allowance collapsed to a few pounds with a full red bar. Carry is gone
+(`const carry = 0`), so today's allowance is the same number as the header, and the "includes EGP x carried
+over" line no longer appears.
+
+**v130 - the run-out projection.** It divided the period total by the rate INCLUDING the one-time share, so the
+already-spent payment was charged into the days ahead and the card announced "At this pace you run out on 12
+Jan 2027, 15 days early" beside a 548.83 allowance. The projection now uses the spending rate without the
+share, so the sentence and the header agree.
+
+**Pressed at 390** (19 Dec - 27 Jan, 40 days, 8 elapsed, 32 left, total 26,200, a 20,027.25 one-time payment on
+22 Dec): "Daily budget · EGP 548.83", "You can spend EGP 548.83 a day for the remaining 32 days", "You are EGP
+3,397.45 over this period's plan. 32 days left, so EGP 548.83 a day keeps the rest of the period on plan",
+"Today · Nothing spent today." with no bar, "Today's share of one-time payments: EGP 500.68", and "One-time
+payments · one entry · EGP 20,027.25 - tap to see it". Without any one-time payment: 674 / 674 and "No
+one-time payments in this period."
+
+**Undo:** restore `const carry = daysBefore * dayAllow - spentBefore;` and `total / pacePerDay` in the run-out
+branch; the v128 sentences are additive and can be dropped alone.
+
 ## v125 - v127 - one one-time total, and the line opens into the entries it counts (26 Dec 2026)
 
 His card named three different one-time totals on one screen: 20,027.25 (the spread line), 32,374.40 (the
