@@ -184,6 +184,8 @@
       .reduce((x, e) => x + (Number(e.amount) || 0), 0);
     /* ONE derived value per render for each thing the card names: every line below reads these, so two lines
        can never print two different shares of the same money */
+    const matchedOnce = outs.filter(e => e.once && mid.has(e.id) && e.date >= sp.start && e.date <= sp.end && e.date <= today);
+    const matchedOnceSpent = matchedOnce.reduce((x, e) => x + (Number(e.amount) || 0), 0);
     const rhythmOuts = outs.filter(e => !e.once && !mid.has(e.id) && !rhythmOk(e) && e.date >= sp.start && e.date <= sp.end && e.date <= today);
     const rhythmOnlySpent = rhythmOuts.reduce((x, e) => x + (Number(e.amount) || 0), 0);
     const matchedSpent = outs.filter(e => mid.has(e.id) && e.date >= sp.start && e.date <= sp.end && e.date <= today)
@@ -379,6 +381,10 @@
         '<div class="budOnceBody"><div class="accNote">' + t('plOnceToCome').replace('{y}', money(onceSpent)).replace('{d}', sp.days).replace('{s}', money(dailySpread)).replace('{z}', money(onceElapsed)) + '</div>' +
         onceAll.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map(e => '<div class="budOnceRow"><b>' + money(e.amount) + '</b><span>' + esc(e.date || '') + '</span><span>' + esc(window.UI.catName(window.DB.catById(state.cats || [], e.cat))) + '</span></div>').join('') +
         '</div></details>' : '') +
+      /* never absent: when there is nothing separate to show, the card says which of the two reasons it is */
+      (onceSpent === 0 ? '<div class="accNote">' + (matchedOnceSpent > 0
+        ? t('plOnceAllMatched').replace('{x}', money(matchedOnceSpent)).replace('{n}', matchedOnce.length)
+        : t('plOnceNone')) + '</div>' : '') +
       ((!identitiesOk || !okC || !okD) ? '<div class="accNote up">' + t('budBadSum') + '</div>' : '') +
       (matchedSpent > 0 ? '<div class="accNote">' + t('plCardExcl').replace('{x}', money(matchedSpent)) + '</div>' : '') +
       (rhythmOnlySpent > 0 ? '<div class="accNote">' + t('plRhythmNote').replace('{c}', rhythmNames()).replace('{x}', money(rhythmOnlySpent)) + ' · ' + t('plRhythmCount').replace('{n}', rhythmOuts.length) + '</div>' : '') +
