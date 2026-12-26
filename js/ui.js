@@ -155,8 +155,12 @@
     const vs = window.Planner ? window.Planner.varSpentFor(sp.start, sp.end, today) : null;
     const mid = new Set(vs ? vs.matchedIds : []);
     const rhythmOk = window.Planner && window.Planner.inRhythm ? window.Planner.inRhythm : () => true;
-    const varOnly = e => !mid.has(e.id) && rhythmOk(e);
-    const inPeriod = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && varOnly(e));
+    /* SPENDING on this card is every entry of his except a commitment payment that is already counted once
+       as a commitment: one-time payments and categories outside the daily rhythm are money out of his pocket
+       and must reduce what is left before the daily figure is worked out - the daily RATE is what leaves the
+       rhythm categories out, not the spending total (his words, 26 Dec: the 1,000 is divided over the period
+       and the daily charge comes from what is left after that division). */
+    const inPeriod = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today && !mid.has(e.id));
     const spentAll = outs.filter(e => e.date >= sp.start && e.date <= sp.end && e.date <= today).reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const spent = inPeriod.reduce((a, e) => a + (Number(e.amount) || 0), 0);
     const total = sp.daily * sp.days;
@@ -259,7 +263,8 @@
     }
     const row = (label, value) => '<div class="budRow"><div class="budLabel">' + label + '</div><div class="budVal">' + value + '</div></div>';
     const nw = v => '<span class="nw">' + v + '</span>';
-    const sumIn = (from, to) => outs.filter(e => e.date >= from && e.date <= to && varOnly(e)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    /* the same basis as the spent row, so the today and week rows cannot disagree with it */
+    const sumIn = (from, to) => outs.filter(e => e.date >= from && e.date <= to && !mid.has(e.id)).reduce((a, e) => a + (Number(e.amount) || 0), 0);
 
     // today, clipped to the budget window
     const todayCounted = today >= sp.start && today <= sp.end;
