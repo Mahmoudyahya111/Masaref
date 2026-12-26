@@ -406,3 +406,6 @@ label.f{display:block;font-size:13px;color:var(--muted);margin:0 0 5px 2px}
 /* the refund picker inside the entry sheet: the amount label must not sit against the last row */
 #refundBlock .planPickList{margin-bottom:12px}
 #refundBlock .planPickRow{padding:10px}
+
+/* the daily budget figure says which question it answers, right beside it */
+.budWhat{font-size:12px;color:var(--muted);margin:-4px 0 8px;line-height:1.45;overflow-wrap:anywhere}

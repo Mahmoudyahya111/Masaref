@@ -327,6 +327,7 @@
     const weekLabel = t('thisWeek') + ' (' + bfmt(wFrom) + ' → ' + bfmt(wTo) + ')';
 
     return '<div class="card budCard"><h3>' + t('budgetTitle') + ' · ' + money(dayAllow) + '</h3>' +
+      '<div class="budWhat">' + t('plBudWhat') + '</div>' +
       (dailySpread > 0 ? '<div class="progress" style="text-align:start;margin:-2px 0 4px;font-size:12px">' +
         t('plSpreadNote').replace('{x}', money(onceSpent)).replace('{d}', sp.days).replace('{y}', money(dailySpread)) + '</div>' : '') +
       (onceSpent > 0 && overPlan > 0 && (spent - onceElapsed) <= sp.daily * Math.max(1, elapsed)
